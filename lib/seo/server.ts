@@ -29,12 +29,13 @@ function tagSitemapResources(type: ShopifySitemapType, resources: SitemapResourc
     return;
   }
 
+  // Sitemap resources carry no ID, and each entry is a by-handle URL.
   const tag =
     type === "BLOG"
       ? CACHE_TAGS.blog
       : type === "COLLECTION"
-        ? CACHE_TAGS.collection
-        : CACHE_TAGS.product;
+        ? CACHE_TAGS.collectionHandle
+        : CACHE_TAGS.productHandle;
   for (const resource of resources) {
     cacheTag(tag(resource.handle));
   }

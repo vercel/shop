@@ -8,6 +8,7 @@ import {
 } from "@shopify/hydrogen/customer-account";
 
 import { shopConfig } from "@/lib/config";
+import { getShopifyI18n } from "@/lib/shopify/i18n";
 
 import type { SessionData } from "./types";
 
@@ -226,17 +227,14 @@ const POWERED_BY = "Vercel Shop (Next.js, Shopify, Hydrogen)";
 
 export function createCustomerRequestContext(request: Request): ShopifyRequestContext {
   const context = createShopifyRequestContext({
-    i18n: {
-      country: shopConfig.localization.country,
-      language: shopConfig.localization.language,
-    },
+    i18n: getShopifyI18n(shopConfig.localization),
     request,
   });
   return {
     ...context,
     // Hydrogen always sets `powered-by: Shopify, Hydrogen`; replace it after Hydrogen's headers apply.
-    applyResponseHeaders(headers) {
-      context.applyResponseHeaders(headers);
+    applyResponseHeaders(headers, status) {
+      context.applyResponseHeaders(headers, status);
       headers.set("powered-by", POWERED_BY);
     },
   };

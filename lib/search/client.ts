@@ -1,34 +1,18 @@
 "use client";
 
-import type { PredictiveSearchData } from "@shopify/hydrogen";
+import type { PredictiveSearchDataFromHandlers } from "@shopify/hydrogen";
 import {
   usePredictiveSearch as useHydrogenPredictiveSearch,
   usePredictiveSearchActions,
 } from "@shopify/hydrogen/react";
 import { useCallback, useState } from "react";
 
+import type { predictiveSearchHandlers } from "@/lib/search/request";
 import type { PredictiveSearchResult } from "@/lib/search/types";
 
-type HydrogenProduct = PredictiveSearchData["items"]["products"][number] & {
-  featuredImage: {
-    altText?: string | null;
-    height: number;
-    url: string;
-    width: number;
-  } | null;
-  priceRange: { minVariantPrice: { amount: string; currencyCode: string } };
-};
-
-type HydrogenQuery = PredictiveSearchData["items"]["queries"][number] & {
-  styledText: string;
-};
-
-interface HydrogenPredictiveSearchData extends PredictiveSearchData {
-  items: Omit<PredictiveSearchData["items"], "products" | "queries"> & {
-    products: HydrogenProduct[];
-    queries: HydrogenQuery[];
-  };
-}
+type HydrogenPredictiveSearchData = PredictiveSearchDataFromHandlers<
+  typeof predictiveSearchHandlers
+>;
 
 export function usePredictiveSearch() {
   const { clear, search } = usePredictiveSearchActions();
@@ -42,9 +26,9 @@ export function usePredictiveSearch() {
             featuredImage: product.featuredImage
               ? {
                   altText: product.featuredImage.altText ?? "",
-                  height: product.featuredImage.height,
+                  height: product.featuredImage.height ?? 0,
                   url: product.featuredImage.url,
-                  width: product.featuredImage.width,
+                  width: product.featuredImage.width ?? 0,
                 }
               : null,
             handle: product.handle,

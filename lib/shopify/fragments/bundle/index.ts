@@ -24,10 +24,26 @@ export const BUNDLE_COMPONENT_VARIANT_FRAGMENT = gql(`#graphql
   }
 `);
 
+// One node from each connection gates add to cart and tells the PDP whether to read the relationships.
+export const BUNDLE_SIGNAL_FRAGMENT = gql(`#graphql
+  fragment BundleSignalFields on ProductVariant {
+    requiresComponents
+    groupedBy(first: 1) {
+      nodes {
+        id
+      }
+    }
+    components(first: 1) {
+      nodes {
+        quantity
+      }
+    }
+  }
+`);
+
 export const BUNDLE_RELATIONSHIPS_FRAGMENT = gql(
   `#graphql
   fragment BundleRelationshipFields on ProductVariant {
-    requiresComponents
     groupedBy(first: 10) {
       nodes {
         ...BundleComponentVariantFields

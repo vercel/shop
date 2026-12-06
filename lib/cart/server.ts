@@ -1,5 +1,6 @@
 import {
   cartQueries,
+  createCartCookie,
   createShopifyRequestContext,
   getCartId,
   type ShopifyRequestContext,
@@ -13,6 +14,7 @@ import { getReadonlyCustomerSessionManager } from "@/lib/auth/server";
 import { cartHandlers, createCustomerCartHandlers } from "@/lib/cart/request";
 import type { Cart, CartSeedData } from "@/lib/cart/types";
 import { shopConfig } from "@/lib/config";
+import { getShopifyI18n } from "@/lib/shopify/i18n";
 import { createRequestStorefrontClient } from "@/lib/shopify/storefront/server";
 
 export async function getCartIdFromCookie(): Promise<string | undefined> {
@@ -20,17 +22,13 @@ export async function getCartIdFromCookie(): Promise<string | undefined> {
   return getCartId({ cookie }) ?? undefined;
 }
 
-const getRequestContext = cache(() => {
-  const i18n = {
-    country: shopConfig.localization.country,
-    language: shopConfig.localization.language,
-  };
-  // An empty request ID suppresses Hydrogen's synchronous UUID fallback.
-  return createShopifyRequestContext({
-    i18n,
+const getRequestContext = cache(() =>
+  createShopifyRequestContext({
+    i18n: getShopifyI18n(shopConfig.localization),
+    // An empty request ID suppresses Hydrogen's synchronous UUID fallback.
     request: { headers: new Headers({ "x-request-id": "" }) },
-  });
-});
+  }),
+);
 
 async function getHandlerContext() {
   const requestContext = getRequestContext();
@@ -52,8 +50,11 @@ async function getHandlerContext() {
 async function getCartData(cartId: string | undefined): Promise<CartSeedData> {
   const { handlers, ...context } = await getHandlerContext();
   const url = new URL("/api/cart", shopConfig.site.url);
-  if (cartId) url.searchParams.set("cartId", cartId);
-  const { data } = await handlers.get({ ...context, request: new Request(url) } as never);
+  const request = new Request(
+    url,
+    cartId ? { headers: { cookie: createCartCookie(cartId).split(";")[0] } } : undefined,
+  );
+  const { data } = await handlers.get({ ...context, request } as never);
   return data;
 }
 

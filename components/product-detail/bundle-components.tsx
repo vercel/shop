@@ -2,7 +2,24 @@ import Image from "next/image";
 
 import { ImagePlaceholder } from "@/components/ui/image-placeholder";
 import { Link } from "@/components/ui/link";
+import { getBundleRelationships } from "@/lib/product/server";
 import type { ProductVariantComponent, ProductVariantReference } from "@/lib/product/types";
+
+interface BundleRelationshipsProps {
+  productId: string;
+  variantId: string;
+}
+
+export async function BundleRelationships({ productId, variantId }: BundleRelationshipsProps) {
+  const { components, parents } = await getBundleRelationships({ productId, variantId });
+  if (components.length === 0 && parents.length === 0) return null;
+  return (
+    <div className="grid gap-5">
+      <BundleComponents components={components} title="Bundle Includes" />
+      <BundleParents variants={parents} title="Available in Bundles" />
+    </div>
+  );
+}
 
 interface BundleListItem {
   href: string;

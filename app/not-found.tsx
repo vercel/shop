@@ -7,6 +7,7 @@ import { Container } from "@/components/ui/container";
 import { Link } from "@/components/ui/link";
 import { Page } from "@/components/ui/page";
 import { shopConfig } from "@/lib/config";
+import { getShopifyI18n } from "@/lib/shopify/i18n";
 import { SHOPIFY_ROUTE_TEMPLATES } from "@/lib/shopify/routing";
 import { createRequestStorefrontClient } from "@/lib/shopify/storefront/server";
 
@@ -43,7 +44,7 @@ async function ShopifyNotFoundRedirect() {
 
   const request = new Request(url, { headers: requestHeaders });
   const requestContext = createShopifyRequestContext({
-    i18n: shopConfig.localization,
+    i18n: getShopifyI18n(shopConfig.localization),
     request,
   });
   const response = await handleShopifyRedirects({

@@ -1,8 +1,8 @@
-import type { ConsentConfig, I18nConfig } from "@shopify/hydrogen";
+import type { ConsentConfig, ShopifyLocale } from "@shopify/hydrogen";
 import type { initBotId } from "botid/client/core";
 import type { NextConfig } from "next";
 
-export type CommerceLocale = Pick<I18nConfig, "country" | "language">;
+export type CommerceLocale = ShopifyLocale;
 
 export interface NextConfigContext {
   defaultConfig: NextConfig;
@@ -76,6 +76,12 @@ export interface ShopConfig {
     isEnabled: boolean;
   };
   shopify: {
+    events: {
+      isEnabled: boolean;
+    };
+    webhooks: {
+      isEnabled: boolean;
+    };
     webmcp: {
       isEnabled: boolean;
     };

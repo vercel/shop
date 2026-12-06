@@ -1,351 +1,253 @@
 ---
 name: enable-i18n
 description: >
-  Enable next-intl-based i18n in the shop template — locale-prefixed URLs,
-  per-locale message catalogs, and a locale switcher. Use when the user wants
-  "locale URLs", "multi-language", or "i18n" without Shopify Markets
-  integration. For full Shopify Markets multi-region commerce (region-aware
-  pricing, inventory, payments), use `enable-shopify-markets` instead — this
-  skill is the routing/i18n layer only.
+  Translate the storefront with next-intl: locale-prefixed URLs, inline copy
+  extracted into per-locale catalogs by `useExtracted`, and a language switcher.
+  Use when the user wants "i18n", "multi-language", "translations", or "locale
+  URLs". This skill changes copy and routing only; for region-aware prices,
+  currencies, or inventory, use `enable-shopify-markets`.
 ---
 
-# Enable i18n (next-intl, no Markets)
+# Enable i18n
 
-Add next-intl so the storefront serves locale-prefixed URLs (`/en-US/products/foo`), loads per-locale message catalogs, and exposes a copy-language switcher. The default is one deployment with clean URLs, inline component copy with reusable functions in `lib/content/index.ts`, and `shopConfig.localization = { country: "US", language: "EN", locale: "en-US" }`. There is no next-intl dependency, message catalog, `lib/i18n/` directory, or `lib/params/server.ts` locale resolver to reuse in a fresh template.
+The template serves clean URLs with inline English copy and `shopConfig.localization = { country: "US", language: "EN", locale: "en-US" }`. This skill adds locale-prefixed routes such as `/fr-CA/products/shoe` and translates copy where it stands with next-intl's [`useExtracted`](https://next-intl.dev/docs/usage/extraction): strings stay inline, and `next dev` and `next build` extract them into PO catalogs. `useExtracted` is experimental; read the docs for the installed next-intl version before wiring it.
 
-> **Use `enable-shopify-markets` instead** for regional commerce. This skill translates storefront copy and adds routing; it must not infer a commerce country from a copy locale or mutate cart buyer country when language changes. Keep Shopify country/language configuration explicit, preserve intentional operation locale/cache inputs, and always display currency from Shopify responses.
+A copy locale never selects a market. Shopify country, language, currency, and product content stay as `shopConfig.localization` configures them.
 
-## Inspect and preserve the installation
+If the storefront already uses next-intl, extend its routing, catalogs, and providers instead of following these steps from the start. Keyed `useTranslations` calls keep working beside `useExtracted`. Get approval before changing public URLs.
 
-Read scoped `AGENTS.md`, `package.json`, `next.config.ts`, `lib/config/index.ts`, `lib/content/index.ts`, routes, components, layout, proxy, and any existing localization files. Trace copy consumers, formatting, SEO, markdown, cart, auth, and chat boundaries before editing.
+## 1. Decide
 
-Choose the migration path from evidence:
+Ask the user, or in a noninteractive run stop and report the open choices:
 
-- **Fresh simplified template:** introduce next-intl, catalogs, request config, routing, and the locale resolver using the steps below.
-- **Already localized or customized:** preserve its next-intl version/configuration, catalogs, translations, rich text, providers, supported locales, domains, prefixes, locale cookies, redirects, and commerce behavior. Fill only missing pieces. Do not replace existing catalogs with template English, move routes twice, or reset the locale list to these examples. If the requested routing conflicts with existing public URLs, obtain a migration decision before changing them.
-- **Mixed migration:** inventory inline copy, content functions, and catalogs. Convert only unmigrated consumers and retain modules still in use. Do not delete working translations or collapse locale-sensitive commerce/cache arguments.
+- The source locale, usually `shopConfig.localization.locale`, and the target locales. Each tag becomes a URL prefix.
+- `localePrefix`: `"always"` (`/en-US/...` for every locale) or `"as-needed"` (no prefix for the default locale).
+- Who reviews the translations. An agent can draft target catalogs, but a locale goes public only when its catalog is complete and reviewed.
 
-Confirm the default copy locale and supported copy locales with the user. In a noninteractive run, report any unresolved choice and stop rather than choosing a routing or translation policy.
+## 2. Wire next-intl
 
-## Introduce next-intl and migrate copy
+Run `pnpm add next-intl@latest`. These steps need 4.16 or later, which accepts a query string in `useRouter`, `redirect`, and `getPathname`. If the storefront's `minimumReleaseAge` holds back the newest release, take the newest one it allows, as long as it is 4.16 or later. Then create these files.
 
-1. On a fresh installation, run `pnpm add next-intl` from the storefront root. Read the installed next-intl plugin/request/routing APIs and local Next.js guides before wiring them. If next-intl already exists, preserve its compatible version rather than reinstalling blindly.
-2. Create `lib/i18n/request/server.ts` as described below, then create the plugin with `createNextIntlPlugin` from `next-intl/plugin` and the explicit request-config path. In the current template, add that plugin to the list passed to `withShopConfig(nextConfig, plugins)`; preserve the conditional `withBotId` and `withEve` entries and their existing order. Do not pass the exported async config factory to a plugin that expects a config object. Preserve customized wrapper composition, rewrites, redirects, and Cache Components settings, and do not enable optional features as part of localization.
-3. Inventory inline JSX text, labels in component configuration, template literals, and reusable functions in `lib/content/index.ts`. Create the default catalog from the storefront's actual customized copy, not a template snapshot. Convert functions to equivalent ICU messages with the same parameter names, zero/one/many behavior, number formatting, rich text, and accessibility labels. Do not serialize functions into JSON or build a custom `t()` parser.
-4. Create catalogs and explicit loaders for each approved locale. Keep keys and interpolation arguments aligned. Do not present an English fallback as a completed translation; agree on any temporary fallback before enabling that locale publicly.
-5. Replace inline server copy and content function calls with `getTranslations()` from `next-intl/server`. Pass translated primitive labels to client leaves when possible. For interactive plurals/interpolation, wrap only the relevant leaf in a Server Component's `NextIntlClientProvider` with the namespaces it uses, then use `useTranslations()` there. Never pass the full catalog from the root layout, and never pass ordinary copy functions across the server/client boundary. Keep `components/ui/` copy-agnostic.
-6. Cover error boundaries, not-found screens, metadata, email/contact text, and dynamic announcements as well as visible page headings. Components outside a provider need resolved labels or an explicitly scoped provider. Keep a minimal fallback for global errors that cannot access locale context.
-7. Set `<html lang>` and UI number/date formatting from the validated copy locale. Leave `shopConfig.localization.country` and `.language` as deployment commerce settings unless Shopify content translation is explicitly requested and validated. A copy locale such as `fr-FR` does not by itself mean shipping/pricing country `FR`.
-8. After all consumers are migrated and checked, remove only unused content functions. Preserve custom copy and existing catalogs. Update the installation's `AGENTS.md` to require aligned locale catalogs and scoped providers now that it is localized.
-
-## Create the locale source of truth
-
-On a fresh installation, create `lib/i18n/index.ts` with the user's approved locales. On an existing installation, extend its current source of truth instead. Routing, sitemap, alternates, and the switcher must read the same list. This list describes copy/routing locales, not a locale-to-currency or commerce-country map.
-
-Example only; replace with the approved list and seed the default from the deployment's formatting locale when appropriate:
-
-```ts
-import type { Locale } from "./types";
-
-export const locales = ["en-US", "fr-FR"] as const;
-export const defaultLocale: Locale = "en-US";
-export const enabledLocales: readonly Locale[] = locales;
-
-export function isEnabledLocale(value: string): value is Locale {
-  return enabledLocales.some((locale) => locale === value);
-}
-```
-
-Define the shared `Locale` contract in `lib/i18n/types.ts`; import it directly wherever it is needed:
-
-```ts
-import type { locales } from "./index";
-
-export type Locale = (typeof locales)[number];
-```
-
-Use domain/context files for new modules: universal routing configuration in `lib/i18n/routing/index.ts`, client navigation in `lib/i18n/navigation/client.ts`, server request configuration in `lib/i18n/request/server.ts`, and the root-param resolver in `lib/params/server.ts`. Do not add barrels or forwarding exports. Preserve working paths in an existing customized installation rather than renaming them solely to match these examples.
-
-Validate route params, action inputs, and request payloads against this list. Retain any existing resolver and fallback policy rather than resetting it.
-
-## Cache Components compatibility — read this first
-
-The template runs with `cacheComponents: true`, Partial Prefetching, and `export const ensureStatic = "prefetch"` on the root layout, which requires the App Shell and per-link prefetches to be static. Skipping any of these produces build errors that look unrelated:
-
-### A. There must be no `app/layout.tsx` above `app/[locale]/`
-
-For `[locale]` to be recognized as a root param, the dynamic segment must be the root layout. After Step 2, the file at `app/layout.tsx` should be gone (moved into `app/[locale]/layout.tsx`). If both exist, `rootParams.locale()` returns `undefined`.
-
-### B. Carry `ensureStatic` and give `locale` static params
-
-Move `export const ensureStatic = "prefetch"` with the root layout into `app/[locale]/layout.tsx`, and export `generateStaticParams` there for every enabled locale (Step 11). Cache Components requires at least one value for each root param; without one, the build fails:
-
-```
-Error: A required root parameter (locale) was not provided in generateStaticParams for /[locale]/cart, please provide at least one value.
-```
-
-Keep the nested `generateStaticParams` exports that return placeholder handles from `lib/static-params`; Next.js combines them with the layout's locales. A localized page or layout must not set a weaker `ensureStatic` than the locale layout:
-
-```
-A child segment cannot override a parent segment with a less-constrained `ensureStatic`.
-```
-
-### C. Keep request reads behind Suspense
-
-Resolve locale from the root param, never from `headers()`, `cookies()`, or `searchParams` in the shell. A request read outside `<Suspense>` anywhere under the locale layout fails every localized route:
-
-```
-Error: Route "/[locale]/account/addresses": Next.js encountered uncached or runtime data during prerendering.
-```
-
-Move the read into the smallest Suspense boundary that needs it; `next build --debug-prerender` reports the source line. Do not set `export const instant = false` to silence the error: `AGENTS.md` forbids that opt-out, and it does not relax `ensureStatic`.
-
-### D. `setRequestLocale` is not used
-
-next-intl docs sometimes show `setRequestLocale(locale)` calls in layouts/pages. **Don't add them under cacheComponents.** That helper writes to a request-scoped store and forces dynamic rendering — it defeats the cache. The rootParams + request-config pattern below makes it unnecessary because the resolved locale is already a cache key.
-
-### E. Keep the template `Link`
-
-Do not replace `Link` from `@/components/ui/link` with next-intl's `Link`. The template `Link` owns intent-based prefetching, and `AGENTS.md` requires it for every internal link. Pass explicitly locale-prefixed hrefs from a Server Component using its validated locale. Middleware can redirect legacy unprefixed paths, but those redirects may negotiate a different locale and must not be the only mechanism keeping navigation in the selected language.
-
-For Server Component redirects, use `next/navigation` and an explicitly prefixed path: `` `/${await getLocale()}/account/login` ``. `next/root-params` is not available in Server Actions or Route Handlers: receive and validate locale at those boundaries instead. Do not rely on middleware language detection to preserve the current URL locale; prefer explicit prefixed hrefs passed from the server for ordinary links.
-
-### F. Keep server redirects outside client navigation
-
-Do not import `lib/i18n/navigation/client.ts` into a server auth gate. Use `next/navigation`'s `redirect` (which returns `never`) and prefix the locale yourself:
-
-```ts
-import { redirect } from "next/navigation";
-import { getLocale } from "@/lib/params/server";
-
-if (!session) redirect(`/${await getLocale()}/account/login`);
-return session; // OK, narrowed
-```
-
-## Step-by-step
-
-### Step 1: Routing config
-
-Create `lib/i18n/routing/index.ts`:
+`lib/i18n/index.ts` is the only list of locales. Routing, the switcher, metadata, and the sitemap all read it:
 
 ```ts
 import { defineRouting } from "next-intl/routing";
-import { defaultLocale, enabledLocales } from "@/lib/i18n";
 
 export const routing = defineRouting({
-  locales: enabledLocales, // pulled from lib/i18n/index.ts — never hardcode
-  defaultLocale,
+  // Metadata and the sitemap emit alternates; a proxy `Link` header would duplicate them.
+  alternateLinks: false,
+  defaultLocale: "en-US",
   localePrefix: "always",
+  locales: ["en-US", "fr-CA"],
 });
 ```
 
-Create `lib/i18n/navigation/client.ts`:
+`lib/i18n/types.ts` makes `Locale` from `next-intl` the union of those tags:
 
 ```ts
-"use client";
+import type { routing } from "./index";
 
-import { createNavigation } from "next-intl/navigation";
-import { routing } from "@/lib/i18n/routing";
-
-export const { usePathname, useRouter } = createNavigation(routing);
-```
-
-> Use this navigation only in the locale switcher and other client-side programmatic routing; internal links keep the template `Link` (E).
-
-### Step 2: Move routes under `app/[locale]/`
-
-Move every route file from `app/` into `app/[locale]/`:
-
-- `app/layout.tsx` → `app/[locale]/layout.tsx` (becomes the root layout for the locale segment). **Delete the original `app/layout.tsx` after the move** — see compatibility A above; both files cannot coexist.
-- `app/page.tsx`, `app/error.tsx`, `app/not-found.tsx` → `app/[locale]/...`
-- `app/account/`, `app/cart/`, `app/collections/`, `app/pages/`, `app/policies/`, `app/products/`, `app/search/` → `app/[locale]/...`
-
-**Stay at `app/`:** `api/`, `agent/`, `md/`, `llms.txt/`, `sitemap.xml/`, `sitemap/`, `robots.ts`, `global-error.tsx`, `globals.css`, `favicon.ico`, `icon.svg`, `apple-icon.png`, `manifest.ts`. Include blogs and any custom storefront pages in the localized route audit; do not limit the move to the example list.
-
-In the moved layout, fix `import "./globals.css"` → `import "../globals.css"` and keep every export, including `export const ensureStatic = "prefetch"`, metadata, and viewport.
-
-Update every `PageProps<"/foo">` and `LayoutProps<"/foo">` generic to include the locale segment: `PageProps<"/[locale]/products/[handle]">`, `LayoutProps<"/[locale]">`, etc.
-
-### Step 3: Create `lib/params/server.ts` for Server Component root params
-
-This is a new module on the simplified baseline; in a customized installation, preserve unrelated helpers and extend its existing resolver.
-
-```ts
-import { notFound } from "next/navigation";
-import { locale as rootLocale } from "next/root-params";
-import { locales } from "@/lib/i18n";
-import type { Locale } from "@/lib/i18n/types";
-
-export async function getLocale(): Promise<Locale> {
-  const current = await rootLocale();
-  if (!current || !locales.includes(current as Locale)) notFound();
-  return current as Locale;
+declare module "next-intl" {
+  interface AppConfig {
+    Locale: (typeof routing.locales)[number];
+  }
 }
 ```
 
-### Step 4: `lib/i18n/request/server.ts` loads messages by resolved locale
+`lib/i18n/navigation/index.ts` is universal: server code uses `getPathname` and `redirect`, and the switcher uses `usePathname` and `useRouter`:
+
+```ts
+import { createNavigation } from "next-intl/navigation";
+
+import { routing } from "@/lib/i18n";
+
+export const { getPathname, redirect, usePathname, useRouter } = createNavigation(routing);
+```
+
+`lib/i18n/request/server.ts` reads the locale from the root param:
 
 ```ts
 import { hasLocale } from "next-intl";
 import { getRequestConfig } from "next-intl/server";
-import { getLocale } from "@/lib/params/server";
-import type enMessages from "@/lib/i18n/messages/en.json";
-import { routing } from "@/lib/i18n/routing";
+import { notFound } from "next/navigation";
+import { locale as rootLocale } from "next/root-params";
 
-const messageLoaders: Record<string, () => Promise<{ default: typeof enMessages }>> = {
-  "en-US": () => import("@/lib/i18n/messages/en.json"),
-  "fr-FR": () => import("@/lib/i18n/messages/fr.json"),
-};
+import { routing } from "@/lib/i18n";
 
-// Read the root param, not next-intl's request locale, which reads the
-// `x-next-intl-locale` request header and fails the layout's static shell.
-export default getRequestConfig(async () => {
-  const requested = await getLocale();
-  const locale = hasLocale(routing.locales, requested) ? requested : routing.defaultLocale;
-  const loader = messageLoaders[locale];
-  const messages = (await loader()).default as typeof enMessages;
-  return { locale, messages };
+// The root param keeps locale a static cache input; next-intl's `requestLocale` reads a request header.
+export default getRequestConfig(async ({ locale }) => {
+  if (!locale) {
+    const param = await rootLocale();
+    if (!hasLocale(routing.locales, param)) notFound();
+    locale = param;
+  }
+  return {
+    locale,
+    messages: (await import(`../messages/${locale}.po`)).default,
+    timeZone: "UTC",
+  };
 });
 ```
 
-### Step 5: Extend `proxy.ts`
-
-Compose next-intl where the template returns `NextResponse.next(...)`, after Shopify route dispatch (`handleShopifyRoutes()` returns `null` synchronously when Hydrogen does not own the pathname) and Markdown negotiation (Step 9). next-intl negotiates the public URL and forwards the account refresh marker in the request it sees:
+In `next.config.ts`, add the plugin to the list passed to `withShopConfig`, keeping the conditional `withBotId` and `withEve` entries:
 
 ```ts
-const handleI18n = createMiddleware(routing);
+import createNextIntlPlugin from "next-intl/plugin";
 
-// Keep the existing imports and add NextRequest as a runtime import.
-export async function proxy(request: NextRequest): Promise<Response> {
-  // Keep the template's Shopify dispatch and Markdown negotiation here.
+import { routing } from "./lib/i18n";
 
-  const headers = forwardCustomerRefreshAttempt(
-    request.nextUrl,
-    requestContext.getForwardedRequestHeaders(),
+const withNextIntl = createNextIntlPlugin({
+  experimental: {
+    extract: true,
+    messages: {
+      format: "po",
+      locales: routing.locales,
+      path: "./lib/i18n/messages",
+      precompile: true,
+      sourceLocale: routing.defaultLocale,
+    },
+    srcPath: ["./app", "./components", "./lib"],
+  },
+  requestConfig: "./lib/i18n/request/server.ts",
+});
+```
+
+next-intl needs the request config as a default export: add `lib/i18n/request/server.ts` to the `import/no-default-export` override in `.oxlintrc.json`.
+
+`sourceLocale` is the language the inline strings are written in; change it if that is not the default locale. Extraction writes `lib/i18n/messages/<locale>.po` on every `next dev` and `next build`. Commit the catalogs and review their diffs.
+
+Validate untrusted locale strings with `hasLocale(routing.locales, value)`, or with `z.enum(routing.locales)` in a Server Action schema.
+
+## 3. Move routes under `app/[locale]/`
+
+Move every storefront route and the root layout into `app/[locale]/`, including blogs and custom pages, then delete `app/layout.tsx`. These stay at `app/`: `api/`, `agent/`, `md/`, `llms.txt/`, `sitemap.xml/`, `sitemap/`, `robots.ts`, `manifest.ts`, `global-error.tsx`, `globals.css`, and the icon files.
+
+In `app/[locale]/layout.tsx`:
+
+- Import `"../globals.css"`.
+- Keep every export, including `ensureStatic`, `viewport`, and `generateMetadata`.
+- Add `generateStaticParams`, set `lang`, and pass only the `client` namespace (Step 4) to the browser:
+
+```tsx
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
+
+import { routing } from "@/lib/i18n";
+
+export const generateStaticParams = () => routing.locales.map((locale) => ({ locale }));
+
+export default async function RootLayout({ children }: LayoutProps<"/[locale]">) {
+  const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
+  // ...
+  return (
+    <html lang={locale}>
+      {/* ... */}
+      <NextIntlClientProvider messages={{ client: messages.client }}>
+        {/* existing body content */}
+      </NextIntlClientProvider>
+    </html>
   );
-  const response = handleI18n(new NextRequest(request, { headers }));
-  requestContext.applyResponseHeaders(response.headers);
-  return response;
 }
 ```
 
-Replace the matcher. The template's matcher is a curated negative lookahead that skips Next.js and Vercel internals, Eve, and named static and metadata files while still matching `.md` mirrors and Shopify's dotted routes. It also matches `/api/*` and every other path, so locale negotiation would rewrite app Route Handlers and webhooks that Hydrogen declines. Replace it with Shopify's exact route families, locale-prefixed Shopify endpoints, and a catch-all that skips `/api`, Eve, Next.js and Vercel internals, and any path with a file extension (which covers `robots.txt`, sitemaps, `llms.txt`, `agent/ucp-profile.json`, and the named metadata files):
+Add `[locale]` to every `PageProps`, `LayoutProps`, and `RouteContext` route generic, for example `PageProps<"/[locale]/products/[handle]">`. Restart `next dev` after the move so route types regenerate.
 
-```ts
-export const config = {
-  matcher: [
-    "/api/cart",
-    "/api/predictive-search",
-    "/api/mcp",
-    "/api/ucp/mcp",
-    "/api/:apiVersion(unstable|2\\d{3}-\\d{2})/graphql.json",
-    "/__shopify/:path*",
-    "/.well-known/:path*",
-    "/agent/:action(handoff|buyer-claims).:format",
-    "/cart.:format(js|json)",
-    "/cart/:operation(add|update|change|clear).:format(js|json)",
-    "/:page(index|search).md",
-    "/:resource(collections|products)/:handle.md",
-    "/:locale([a-zA-Z]{2}(?:-[a-zA-Z]{2})?)/agent/:action(handoff|buyer-claims).:format",
-    "/:locale([a-zA-Z]{2}(?:-[a-zA-Z]{2})?)/cart.:format(js|json)",
-    "/:locale([a-zA-Z]{2}(?:-[a-zA-Z]{2})?)/cart/:operation(add|update|change|clear).:format(js|json)",
-    "/((?!api|eve(?:/|$)|_eve_internal(?:/|$)|_next/static|_next/image|_next/data|_vercel|favicon.ico|.*\\..*).*)",
-  ],
-};
+## 4. Translate copy in place
+
+- In Server Components, `generateMetadata`, and server helpers, call `const t = await getExtracted()` from `next-intl/server` and wrap each string: `t("Add to cart")`. A non-async Server Component can call `useExtracted()` instead.
+- Replace string building with ICU messages, such as `t("Hello {name}", { name })` and `t("{count, plural, one {# item} other {# items}} found", { count })`, and use `t.rich` for inline markup. This replaces `formatCount` in `lib/content/index.ts`.
+- `t` takes a string literal and must be called in the function that obtained it. Move label maps, enum lookups, and module-scope label constants into a function that owns `t` and returns plain strings.
+- When a short string is ambiguous, add a description: `t({ description: "Badge on discounted products", message: "Sale" })`.
+- Client leaves keep receiving translated primitive labels from their server parent. A leaf that must format with client state calls `useExtracted("client")`; the locale layout passes only that namespace.
+- `components/ui/` stays copy-free. Cover `error.tsx`, `not-found.tsx`, metadata, `alt` text, and `aria-label` values. `global-error.tsx` renders outside the locale layout, so its copy stays static.
+- Format with the active locale. Find formatting that reads `shopConfig.localization.locale` with `rg "localization.locale" app components lib agent`, and give helpers such as `formatPrice` and `formatDate` a required `locale: Locale` parameter so `tsc` lists every caller. Server Components pass `await getLocale()`, client components pass `useLocale()`, and code outside a request, such as Shop Agent tools, passes `routing.defaultLocale`. Currency still comes from Shopify's `Money`.
+- Delete `lib/content/index.ts` helpers once nothing calls them.
+- Server Actions and Route Handlers have no root param, so `next/root-params` throws there. Parse the locale from their input and call `getExtracted({ locale })`.
+
+## 5. Links and redirects
+
+Keep `Link` from `@/components/ui/link`, which owns intent prefetching, and localize root-relative string hrefs inside it, so call sites keep passing unprefixed paths like `/products/shoe`:
+
+```tsx
+const locale = useLocale();
+const localizedHref =
+  typeof href === "string" && href.startsWith("/") ? getPathname({ href, locale }) : href;
 ```
 
-Downstream applications must be able to add Route Handlers such as `/api/webhooks` or `/api/custom` without sending them through Shopify dispatch or locale middleware. If a new Hydrogen feature claims another reserved route, add that exact route family.
+Use `useLocale()` from `next-intl`, which reads the layout's provider. `useParams()` here fails prerendering of every dynamic route with `encountered URL data useParams() in a Client Component outside of <Suspense>`. Pass `localizedHref` to `NextLink` and to the intent-prefetch destination key.
 
-Keep Eve's `/eve/v1/` and `/_eve_internal/` routes outside Shopify dispatch and locale negotiation. Keep `/api/agent/session` and `/agent/ucp-profile.json` unlocalized. If Shop Agent is enabled, carry and validate the copy locale explicitly for conversation context and navigation outputs without changing the deployment's Shopify country/language or allowing client context to select a cart. Keep Next.js request/cache APIs out of Eve's runtime imports.
+In Server Components and server helpers, replace `redirect` from `next/navigation` with `redirect({ href: "/account/profile", locale: await getLocale() })` from `@/lib/i18n/navigation` when the target is an app route; an unprefixed redirect costs a second hop through the proxy. Paths that Hydrogen's handlers serve in `proxy.ts`, such as `/account/login` and `/account/refresh` in `lib/auth/server.ts`, stay unprefixed; a prefixed one misses Shopify dispatch. Hydrogen's auth handlers redirect to unprefixed paths such as `/account`, and next-intl adds the locale.
 
-The file is `proxy.ts` (Next.js 16 convention), not `middleware.ts`.
+## 6. Proxy
 
-### Step 6: Internal hrefs — keep the template `Link`
-
-Per "Cache Components compatibility E", leave `Link` from `@/components/ui/link` in place and pass locale-prefixed hrefs from the server. Inspect product cards, menus, breadcrumbs, search, cart, and pagination so navigation retains the selected language without a negotiation redirect. Use next-intl's client navigation only in the locale switcher, preserving the resource and query parameters. For programmatic server redirects, see "Cache Components compatibility F".
-
-### Step 7: `lib/seo/index.ts` — locale-aware canonicals + hreflang alternates
-
-Keep this module universal: callers resolve and validate the locale on the server, then pass it explicitly. Do not import the server root-param resolver into `index.ts`.
-
-`buildAlternates` already lives there beside `normalizePath`, `toSearchParams`, and `buildCanonicalPath`, which strips `cursor` and joins `filter.*` values. Add only `withLocalePath(locale, pathname)`, returning `/${locale}` for `/` and the prefixed normalized path otherwise, and the `defaultLocale`, `enabledLocales`, and `Locale` imports. Require `locale: Locale`, prefix the canonical with `withLocalePath(locale, pathname)`, and return `languages` built from `enabledLocales` plus `x-default` from `defaultLocale`, each keyed through `buildCanonicalPath` so search-param handling still applies.
-
-Update every caller to pass its validated locale. Server Components can call `getLocale()` from `lib/params/server.ts`; Route Handlers must validate their own inputs, and Server Actions parse theirs with a module-private `zod` schema.
-
-### Step 8: Sitemap per-locale entries
-
-Edit `app/sitemap/[shard]/route.ts`. For every resource, emit one `<url>` per enabled locale and add `<xhtml:link rel="alternate" hreflang="..." href="..." />` siblings inside each `<url>` pointing at the other locale variants. Add `xmlns:xhtml="http://www.w3.org/1999/xhtml"` to the `<urlset>` opening tag.
+Compose next-intl where `proxy.ts` falls through after Shopify dispatch and Markdown negotiation. Keep the template matcher. Gate negotiation in code so `/api/*` Route Handlers that Hydrogen declines, such as webhooks, and dotted public files keep their paths:
 
 ```ts
-import { enabledLocales } from "@/lib/i18n";
+import createMiddleware from "next-intl/middleware";
+import { NextRequest, NextResponse } from "next/server";
 
-function localizePath(locale: string, pathname: string): string {
-  if (pathname === "/") return `/${locale}`;
-  return `/${locale}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
-}
+import { routing } from "@/lib/i18n";
 
-// Inside renderShard(): for each item, for each locale, emit a <url> with
-// a <loc> at the localized path and an <xhtml:link> per other locale.
+const handleI18n = createMiddleware(routing);
+const UNLOCALIZED_PATH = /^\/api(?:\/|$)|\./;
+
+// Inside proxy(), replacing the NextResponse.next() branch:
+const forwarded = forwardCustomerRefreshAttempt(request.nextUrl, headers);
+const response = markdownPath
+  ? NextResponse.rewrite(/* unchanged */)
+  : UNLOCALIZED_PATH.test(pathname)
+    ? NextResponse.next({ request: { headers: forwarded } })
+    : handleI18n(new NextRequest(request, { headers: forwarded }));
+applyProxyResponseHeaders(requestContext, response.headers);
 ```
 
-`app/sitemap.xml/route.ts` (the index) doesn't need locale handling — it only lists shard URLs, which stay locale-agnostic.
+next-intl redirects bare `/` and unprefixed paths to the negotiated locale.
 
-### Step 9: Locale-aware Markdown negotiation
+`NextRequest` is a value import here. The proxy bundle has no `next/root-params`, so nothing `proxy.ts` imports may reach `@/lib/i18n/navigation` or the request config; otherwise the build fails with `Export locale doesn't exist in target module [next]/root-params.js [middleware]`.
 
-`proxy.ts` serves Markdown through `getMarkdownPath()` and `getMarkdownMirrorPath()` in `lib/markdown/representation/index.ts`, which map `/`, `/search`, `/collections/:handle`, `/products/:handle`, and their `.md` mirrors to the unlocalized `app/md/...` handlers. Teach both to accept and strip a validated locale prefix so `/:locale/products/:handle` negotiates like `/products/:handle`, and add locale-prefixed `.md` families to the matcher when those URLs are public. Inspect the handlers before forwarding locale; introduce and validate a copy-locale input where needed rather than assuming they already read it. Keep their deployment commerce context unchanged, and preserve `?variant=` and search parameters.
+## 7. SEO, sitemap, and Markdown
 
-### Step 10: Bare `/` and unknown locales
+Every public URL comes from `getPathname({ href, locale })`, never from `` `/${locale}` `` string building.
 
-With `localePrefix: "always"`, next-intl's middleware redirects `/` to the negotiated locale; without the proxy change, `/` returns 404. Do not add an `app/(unlocalized)/page.tsx` fallback: a page outside `app/[locale]/` has no root layout, and the build fails with `(unlocalized)/page.tsx doesn't have a root layout`.
+- `buildAlternates` in `lib/seo/index.ts` takes `locale: Locale`. It prefixes the canonical and returns `languages` for each of `routing.locales`, plus `x-default` for `routing.defaultLocale`, all built from `buildCanonicalPath` so filter and cursor handling still applies. Callers pass `await getLocale()`, and synchronous metadata helpers become async to do so.
+- `app/sitemap/[shard]/route.ts` emits one `<url>` per locale for each resource and static path, each listing every locale and `x-default` as `<xhtml:link rel="alternate" hreflang="..." href="..."/>`. Add `xmlns:xhtml="http://www.w3.org/1999/xhtml"` to `<urlset>`. The sitemap index is unchanged.
+- Move `getMarkdownPath`, `getMarkdownMirrorPath`, and `getMarkdownRewritePath` into `lib/markdown/representation/request.ts` and import them from there in `proxy.ts`. `getMarkdownPath` strips a prefix that passes `hasLocale`, so `/fr-CA/products/shoe` and its `.md` mirror reach the same `app/md` handlers. Mirrors serve Shopify content in the deployment language, so they are the same for every locale. `markdownHeaders` stays in `index.ts` and builds its canonical `Link` with `routing.defaultLocale`.
+- Structured data renders inside pages: its URLs and `inLanguage` use the page locale.
+- Absolute URLs built outside pages, such as `app/llms.txt` and Shop Agent outputs, use `routing.defaultLocale`.
 
-Unknown locales and URLs outside every route render Next.js's built-in 404 page, because no root layout applies to them. A branded page needs `app/global-not-found.tsx`, which is experimental (`experimental.globalNotFound`) in this Next.js version; add it only when the user accepts that.
+## 8. Language switcher
 
-### Step 11: `generateStaticParams` on the locale layout
+Add a leaf Client Component to the nav, wrapped in `Suspense` with a same-size fallback because it reads search params. It reads `useLocale()` from `next-intl`, `usePathname()` and `useRouter()` from `@/lib/i18n/navigation`, and `useSearchParams()` from `next/navigation`, and switches with `router.replace({ pathname, query: searchParams.toString() }, { locale })`, keeping the path and query. Label each option in its own language, for example `new Intl.DisplayNames([option], { type: "language" }).of(option)`. Switching language never touches the cart, country, or currency.
 
-Keep `export const ensureStatic = "prefetch"` beside it (see "Cache Components compatibility B"):
+## Cache Components traps
 
-```ts
-import { locales } from "@/lib/i18n";
+- If `app/layout.tsx` still exists above `app/[locale]/`, the locale is not a root param and `rootLocale()` returns `undefined`.
+- A missing `generateStaticParams` on the locale layout fails the build with `A required root parameter (locale) was not provided in generateStaticParams`. Keep each dynamic route's `generateStaticParams` with its `PLACEHOLDER_HANDLE` from `lib/static-params`.
+- A child segment with a weaker `ensureStatic` fails with `A child segment cannot override a parent segment with a less-constrained ensureStatic`.
+- A `headers()`, `cookies()`, or `searchParams` read outside `<Suspense>` fails every localized route with `encountered uncached or runtime data during prerendering`. `next build --debug-prerender` names the line. Do not opt out with `export const instant = false`.
+- Do not add `setRequestLocale`. It is next-intl's legacy API from before root params existed, and the request config above makes it unnecessary.
+- Do not add `app/(unlocalized)/page.tsx` for `/`; it fails with `doesn't have a root layout`. The proxy redirects `/`. Unknown locales get Next.js's built-in 404, and a branded one needs the experimental `app/global-not-found.tsx`.
 
-export const generateStaticParams = async () => {
-  return locales.map((locale) => ({ locale }));
-};
-```
-
-### Step 12: Add or adapt the language selector
-
-Inspect the current navigation, including any Shopify-menu customization. The simplified template does not ship a dormant `LocaleCurrencySelector` to re-enable. Add a leaf language selector, or preserve and extend an existing one. Keep the current resource and query parameters when switching. A copy-language switch must not change cart country or invent a currency choice.
-
-## Verifying
-
-After applying:
+## Verify
 
 ```bash
-pnpm lint
-pnpm build
-pnpm dev
-# In another terminal, replace locale/handle with actual supported values:
-curl -I http://localhost:3000/
-curl -I http://localhost:3000/products/actual-handle
-curl http://localhost:3000/sitemap.xml
-curl http://localhost:3000/sitemap/products-1.xml
-curl http://localhost:3000/en-US
+pnpm check
+pnpm build   # extracts catalogs; localized storefront routes must stay partially prerendered (◐)
+# Prints the number of untranslated entries; it must be 0 before a locale goes public:
+awk '/^msgstr ""$/ { if ((getline next_line) <= 0 || next_line !~ /^"/) count++ } END { print count + 0 }' lib/i18n/messages/fr-CA.po
+pnpm start
+# Replace the handle with a real product:
+curl -sI http://localhost:3000/ | grep -i location   # /en-US
+curl -s http://localhost:3000/fr-CA/products/HANDLE | grep -oE '<html lang="[^"]*"|rel="(canonical|alternate)"[^>]*' | sort -u
+curl -s http://localhost:3000/fr-CA/products/HANDLE | grep -oE '<a [^>]*href="/[^"]*"' | grep -v 'href="/cart/' | grep -vc 'href="/fr-CA'   # 0; Shopify cart permalinks stay unprefixed
+curl -sI http://localhost:3000/fr-CA/products/HANDLE.md | grep -i '^content-type'
+curl -s http://localhost:3000/sitemap/products-1.xml | grep -c 'hreflang="fr-CA"'
 ```
 
-Smoke-test checklist:
-
-- [ ] Lint and build pass; restart dev after route moves so route types regenerate
-- [ ] The build still reports localized storefront routes as partially prerendered (◐)
-- [ ] Default copy matches the pre-migration storefront, including custom text
-- [ ] Every enabled catalog has matching keys and arguments; zero/one/many, interpolation, errors, and accessibility labels render correctly
-- [ ] Client leaves receive only needed namespaces or primitive labels; no copy functions cross the RSC boundary
-- [ ] Copy-language switching preserves Shopify country, cart identity, and currency behavior
-- [ ] Existing localized installations retain translations, public URLs, providers, and custom commerce behavior
-- [ ] API, OAuth, markdown, cart, and chat boundaries do not call the Server Component root-param getter
-- [ ] Report which fresh and existing-installation migration paths were actually exercised; lint/build alone do not prove migration parity
-- [ ] Bare `/` redirects to default locale
-- [ ] Each enabled locale serves 200 at its prefix
-- [ ] `<html lang>` matches the URL's locale segment
-- [ ] Sitemap emits one entry per locale per page
-- [ ] Canonical + hreflang alternates appear in page metadata
-- [ ] Internal `Link` hrefs preserve the selected locale; legacy unprefixed public URLs still redirect correctly
+- Default-locale pages show the same text as before the migration.
+- An empty `msgstr` renders as blank text with no error, so every target catalog must report 0 untranslated entries.
+- Each locale serves 200 at its prefix, internal links keep the current locale, and the switcher keeps the path and query.
+- Page metadata has a localized canonical and hreflang alternates, and the sitemap lists every locale.
+- After a language switch, the cart, Shopify country, and currency are unchanged.
+- `/api/*` webhooks, `.md` mirrors, and Shopify routes respond as before.
+- Update the installation's `AGENTS.md`: copy is inline through `getExtracted` and `useExtracted`, client leaves use the `client` namespace, and catalogs are committed with every target locale complete.

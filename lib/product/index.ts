@@ -69,9 +69,9 @@ export function getProductPurchaseOptions(
 
 // Customized bundle parents have no fixed components, so they cannot be added without a bundle builder.
 export function requiresBundleConfiguration(
-  variant: Pick<ProductVariant, "components" | "requiresComponents">,
+  variant: Pick<ProductVariant, "hasBundleComponents" | "requiresComponents">,
 ): boolean {
-  return variant.requiresComponents && variant.components.length === 0;
+  return variant.requiresComponents && !variant.hasBundleComponents;
 }
 
 // Only the bundle gating boolean crosses the client boundary.

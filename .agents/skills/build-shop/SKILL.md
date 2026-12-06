@@ -25,7 +25,7 @@ The template uses the framework-agnostic Hydrogen preview SDK, not Hydrogen's Re
 
 ## Copy and locale defaults
 
-Copy is inline and server-first, with reusable content functions in `lib/content/index.ts`. `shopConfig.localization` sets `{ country: "US", language: "EN", locale: "en-US" }`: country and language scope commerce requests, `locale` formats output, and currency comes from Shopify responses. Use `enable-i18n` for copy or routing and `enable-shopify-markets` for regional commerce; preserve an upgraded installation's next-intl catalogs, localized routes, and custom commerce behavior.
+Copy is inline and server-first, with reusable content functions in `lib/content/index.ts`. Keep locale explicit per `AGENTS.md` invariant 9. Use `enable-i18n` for copy or routing and `enable-shopify-markets` for regional commerce; preserve an upgraded installation's next-intl catalogs, localized routes, and custom commerce behavior.
 
 ## Shop Agent boundaries
 
@@ -44,13 +44,17 @@ Read `references/rendering-architecture.md` before changing cache ownership, dat
 - Cart and authenticated account routes: `references/cart-account.md`
 - Cart provider, bootstrap, optimistic state, and mutations: `references/cart-provider.md`
 
+Routes with runtime params return `PLACEHOLDER_HANDLE` from `lib/static-params` in `generateStaticParams` and call `notFound()` when it arrives.
+
+## Agent-readable surfaces
+
+When a route's content or URL changes, update its agent-readable outputs in the same change: the Markdown mirror under `app/md`, structured data in `components/schema`, and its `app/sitemap*` and `app/llms.txt` entries.
+
 ## Storefront gotchas
 
 - Product selection must round-trip through direct visits, links, refreshes, and client navigation, then drive media, price, availability, add-to-cart payloads, and canonical links.
 - Collection/search URLs are the source of truth for browsing. Empty results, unavailable facets, and back/forward navigation are not optional states.
-- Cart UI must keep confirmed Shopify state separate from pending optimistic intent so concurrent mutations, bootstrap, errors, and warnings cannot double-apply or disappear.
 - Customer, account, cart identity, and authorization state must never leak into shared product, collection, menu, page, or recommendation caches.
-- Missing images, deleted products, sold-out variants, empty collections, partial Shopify failures, and disabled auth are normal storefront cases. Represent them deliberately.
 
 ## Keep the Shopify boundary explicit
 
@@ -58,7 +62,7 @@ Use the installed Shopify AI Toolkit for Shopify API documentation, schema facts
 
 Use `shopify-graphql-reference` after Shopify validation for Vercel Shop conventions: operation placement, domain transforms, cache role, locale flow, invalidation, and route integration. This architecture skill never substitutes for Shopify validation.
 
-Shopify returns rich text (`body`, `contentHtml`, `descriptionHtml`) as staff and apps saved it. Pass it through `sanitizeShopifyHtml` from `lib/shopify/html/server.ts` in the `fetch*` operation that returns it, and render it only under an `oxlint-disable-next-line react/no-danger` directive that names the sanitizer, such as `-- Product descriptions pass through sanitizeShopifyHtml when fetched.`
+Render Shopify rich text only after its `fetch*` passes through `sanitizeShopifyHtml`, under an `oxlint-disable-next-line react/no-danger` directive that names the sanitizer (`AGENTS.md` invariant 6).
 
 ## Verify the architecture
 

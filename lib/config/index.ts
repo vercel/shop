@@ -61,6 +61,12 @@ export const shopConfig = {
     isEnabled: true,
   },
   shopify: {
+    events: {
+      isEnabled: false,
+    },
+    webhooks: {
+      isEnabled: false,
+    },
     webmcp: {
       isEnabled: false,
     },

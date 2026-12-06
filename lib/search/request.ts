@@ -30,5 +30,6 @@ export const predictiveSearchHandlers = createPredictiveSearchServerHandlers({
     query: QUERY_FRAGMENT,
   },
   limit: 3,
+  rateLimitHandling: "response",
   types: ["PRODUCT", "QUERY"],
 });

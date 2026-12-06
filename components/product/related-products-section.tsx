@@ -16,8 +16,14 @@ function RelatedProductsSectionSkeleton({ limit }: { limit: number }) {
   );
 }
 
-async function Render({ handle, limit }: { handle: string; limit: number }) {
-  const related = await getProductRecommendations({ handle, intent: "RELATED" });
+interface RelatedProductsSectionProps {
+  handle: string;
+  limit: number;
+  productId: string;
+}
+
+async function Render({ handle, limit, productId }: RelatedProductsSectionProps) {
+  const related = await getProductRecommendations({ handle, intent: "RELATED", productId });
   if (related.length === 0) return null;
   return (
     <div className="grid gap-4">
@@ -31,10 +37,10 @@ async function Render({ handle, limit }: { handle: string; limit: number }) {
   );
 }
 
-export function RelatedProductsSection({ handle, limit }: { handle: string; limit: number }) {
+export function RelatedProductsSection({ handle, limit, productId }: RelatedProductsSectionProps) {
   return (
     <Suspense fallback={<RelatedProductsSectionSkeleton limit={limit} />}>
-      <Render handle={handle} limit={limit} />
+      <Render handle={handle} limit={limit} productId={productId} />
     </Suspense>
   );
 }

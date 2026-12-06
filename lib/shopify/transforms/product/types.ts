@@ -1,4 +1,7 @@
-import type { BUNDLE_COMPONENT_VARIANT_FRAGMENT } from "@/lib/shopify/fragments/bundle";
+import type {
+  BUNDLE_COMPONENT_VARIANT_FRAGMENT,
+  BUNDLE_RELATIONSHIPS_FRAGMENT,
+} from "@/lib/shopify/fragments/bundle";
 import type {
   FILTERABLE_PRODUCT_CARD_FRAGMENT,
   PRODUCT_CARD_FRAGMENT,
@@ -13,16 +16,15 @@ import type {
 import type { ResultOf } from "@/lib/shopify/types";
 
 export type ShopifyBundleComponentVariant = ResultOf<typeof BUNDLE_COMPONENT_VARIANT_FRAGMENT>;
+export type ShopifyBundleRelationships = ResultOf<typeof BUNDLE_RELATIONSHIPS_FRAGMENT>;
 export type ShopifyImage = NonNullable<ShopifyBundleComponentVariant["image"]>;
 type ShopifyBaseVariant = ResultOf<typeof PRODUCT_VARIANT_FRAGMENT>;
 type ShopifyPurchasableVariant = ResultOf<typeof PURCHASABLE_PRODUCT_VARIANT_FRAGMENT>;
-// Bundle fields are only selected when `shopConfig.pdp.bundles.isEnabled`.
 export type ShopifyVariant = ShopifyBaseVariant & Partial<ShopifyPurchasableVariant>;
 export type ShopifyCategory = ResultOf<typeof TAXONOMY_CATEGORY_FRAGMENT>;
 
 type ShopifyBaseProduct = ResultOf<typeof PRODUCT_FRAGMENT>;
 type ShopifyVariantConnection = ResultOf<typeof PRODUCT_WITH_VARIANTS_FRAGMENT>["variants"];
-// Variants and bundle relationships are optional selections layered on ProductFields.
 export type ShopifyProduct = ShopifyBaseProduct & {
   selectedOrFirstAvailableVariant?: ShopifyVariant | null;
   variants?: Omit<ShopifyVariantConnection, "edges"> & {

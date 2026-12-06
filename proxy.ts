@@ -1,4 +1,4 @@
-import { handleShopifyRoutes } from "@shopify/hydrogen";
+import { handleShopifyRoutes, type ShopifyRequestContext } from "@shopify/hydrogen";
 import {
   createCustomerAccountServerHandlers,
   CUSTOMER_ACCOUNT_AUTHORIZE_PATH,
@@ -39,6 +39,7 @@ export async function proxy(request: NextRequest): Promise<Response> {
       : undefined;
 
   const routeOptions = {
+    rateLimitHandling: "response" as const,
     request,
     requestContext,
     routeTemplates: SHOPIFY_ROUTE_TEMPLATES,
@@ -62,8 +63,19 @@ export async function proxy(request: NextRequest): Promise<Response> {
     : NextResponse.next({
         request: { headers: forwardCustomerRefreshAttempt(request.nextUrl, headers) },
       });
-  requestContext.applyResponseHeaders(response.headers);
+  applyProxyResponseHeaders(requestContext, response.headers);
   return response;
+}
+
+// Next.js drops a route handler's Link header whenever the proxy sets Link, so keep Hydrogen's UCP Link off pass-through responses.
+function applyProxyResponseHeaders(
+  requestContext: Pick<ShopifyRequestContext, "applyResponseHeaders">,
+  headers: Headers,
+) {
+  const link = headers.get("link");
+  requestContext.applyResponseHeaders(headers);
+  if (link === null) headers.delete("link");
+  else headers.set("link", link);
 }
 
 function customerHandlers(

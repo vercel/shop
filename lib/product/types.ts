@@ -124,9 +124,11 @@ export interface ProductDetails extends ProductCard {
 
 export interface ProductVariant {
   availableForSale: boolean;
-  bundleParents: ProductVariantReference[];
   compareAtPrice?: Money;
-  components: ProductVariantComponent[];
+  /** The variant is a fixed bundle; `ProductBundleRelationships` lists its components. */
+  hasBundleComponents: boolean;
+  /** The variant is a component of fixed bundles; `ProductBundleRelationships` lists them. */
+  hasBundleParents: boolean;
   id: string;
   image: Image | null;
   price: Money;
@@ -150,6 +152,11 @@ export interface SellingPlanAllocation {
     name: string;
     recurringDeliveries: boolean;
   };
+}
+
+export interface ProductBundleRelationships {
+  components: ProductVariantComponent[];
+  parents: ProductVariantReference[];
 }
 
 export interface ProductVariantComponent {
