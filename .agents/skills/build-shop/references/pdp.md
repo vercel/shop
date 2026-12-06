@@ -48,4 +48,4 @@ Inspect the existing PDP boundaries before changing them. Render stable product 
 
 Stream recommendations independently below the product body with a grid-shaped fallback. Keep reviews, recommendations, and recently viewed sections out of the critical product path unless they determine the primary purchase UI.
 
-Verify direct visits with and without selected-option query parameters, client option changes, back/forward navigation, unavailable variants, and products without media.
+Verify per `SKILL.md`, including direct visits with and without selected-option query parameters, client option changes, back/forward navigation, unavailable variants, and products without media.

@@ -23,6 +23,7 @@ export type CollectionProductsParams = {
 };
 
 export interface CollectionProductsResult extends ProductPage {
+  collectionId: string | null;
   facets: Facets;
 }
 

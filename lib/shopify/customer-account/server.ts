@@ -9,6 +9,7 @@ import {
 
 import { shopConfig } from "@/lib/config";
 import type { CustomerAccountFetchOptions } from "@/lib/shopify/customer-account/types";
+import { getShopifyI18n } from "@/lib/shopify/i18n";
 import { logShopifyDebug, shopifyLogger } from "@/lib/shopify/logging/server";
 import type { CustomerAccountResultOf } from "@/lib/shopify/types";
 
@@ -31,10 +32,7 @@ export async function customerAccountFetch<Doc extends AnyCustomerAccountDocumen
   const client: CustomerAccountClient = createCustomerAccountClient({
     defaultTimeoutInMs: REQUEST_TIMEOUT_MS,
     requestContext: createShopifyRequestContext({
-      i18n: {
-        country: shopConfig.localization.country,
-        language: shopConfig.localization.language,
-      },
+      i18n: getShopifyI18n(shopConfig.localization),
       request: new Request(shopConfig.site.url),
     }),
     shopId,

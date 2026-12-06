@@ -36,4 +36,4 @@ Cart and account data depend on cookies, sessions, or customer access tokens. Do
 - Keep stable row keys and dimensions so quantity updates do not recreate the whole list.
 - Reconcile errors visibly and restore the last confirmed state.
 
-Verify empty and populated carts, first cart creation, refresh with an existing cart cookie, mutation failure, sign-in redirect, signed-out access, and slow Customer Account API responses.
+Verify per `SKILL.md`, including empty and populated carts, first cart creation, refresh with an existing cart cookie, mutation failure, sign-in redirect, signed-out access, and slow Customer Account API responses.

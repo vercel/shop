@@ -66,6 +66,7 @@ The `get*` reads use `"use cache: remote"` so every instance shares one cache in
 - Preserve useful content during transitions instead of replacing the whole page with a spinner.
 - Keep unrelated sections in sibling boundaries rather than nesting them behind one request.
 - Do not wrap content in Suspense merely because its component is async.
+- Follow `AGENTS.md` for route skeletons: a synchronous page, `Suspense`, and an `aria-busy` skeleton beside the mirrored component, not `loading.tsx`.
 
 An outer route fallback is appropriate when the route truly has no useful shell. Otherwise, push the boundary inward until only request-dependent UI suspends.
 
@@ -99,16 +100,6 @@ With partial prefetching, visible links receive a reusable App Shell by default,
 
 Prefetch cannot compensate for a route whose primary content is unnecessarily request-bound.
 
-## Verify the complete flow
+## Verify
 
-Check cold direct visits, prefetched navigations, mutations, and back/forward navigation. Confirm:
-
-- the shell paints without waiting for non-critical Shopify work;
-- the primary resource starts early and is not duplicated;
-- independent sections stream independently;
-- fallbacks do not move surrounding content;
-- interactions do not require hydrating unrelated page regions;
-- no hydration, uncached-data, or blocking-route errors appear;
-- mutations invalidate and reconcile the intended data only.
-
-Use lab tools to diagnose architectural mistakes. Consult field data only when explicitly evaluating deployed user performance and the data is available.
+Run the checks in `SKILL.md`. Use lab tools to diagnose architectural mistakes, and field data only when explicitly evaluating deployed user performance and the data is available.

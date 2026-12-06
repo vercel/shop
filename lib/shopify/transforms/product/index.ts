@@ -5,6 +5,7 @@ import type {
   Category,
   OptionValue,
   OptionValueSwatch,
+  ProductBundleRelationships,
   ProductCard,
   ProductDetails,
   ProductOption,
@@ -14,6 +15,7 @@ import type {
 } from "@/lib/product/types";
 import type {
   ShopifyBundleComponentVariant,
+  ShopifyBundleRelationships,
   ShopifyCategory,
   ShopifyImage,
   ShopifyMediaNode,
@@ -102,12 +104,21 @@ function transformBundleComponent(component: {
   };
 }
 
+export function transformBundleRelationships(
+  variant: ShopifyBundleRelationships | null | undefined,
+): ProductBundleRelationships {
+  return {
+    components: variant?.components.nodes.map(transformBundleComponent) ?? [],
+    parents: variant?.groupedBy.nodes.map(transformVariantReference) ?? [],
+  };
+}
+
 export function transformVariant(variant: ShopifyVariant): ProductVariant {
   return {
     availableForSale: variant.availableForSale,
-    bundleParents: variant.groupedBy?.nodes.map(transformVariantReference) ?? [],
     compareAtPrice: variant.compareAtPrice ?? undefined,
-    components: variant.components?.nodes.map(transformBundleComponent) ?? [],
+    hasBundleComponents: Boolean(variant.components?.nodes.length),
+    hasBundleParents: Boolean(variant.groupedBy?.nodes.length),
     id: variant.id,
     image: transformImage(variant.image),
     price: variant.price,

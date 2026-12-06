@@ -1,6 +1,6 @@
 import { gql } from "@shopify/hydrogen";
 
-import { BUNDLE_RELATIONSHIPS_FRAGMENT } from "@/lib/shopify/fragments/bundle";
+import { BUNDLE_SIGNAL_FRAGMENT } from "@/lib/shopify/fragments/bundle";
 import { TAXONOMY_CATEGORY_FRAGMENT } from "@/lib/shopify/fragments/taxonomy";
 import { PRODUCT_VARIANT_FRAGMENT } from "@/lib/shopify/fragments/variant";
 
@@ -120,7 +120,7 @@ export const PRODUCT_WITH_VARIANTS_FRAGMENT = gql(
   fragment ProductWithVariantsFields on Product {
     ...ProductFields
     selectedOrFirstAvailableVariant {
-      ...BundleRelationshipFields
+      ...BundleSignalFields
     }
     # 250 is the Storefront API's page-size maximum; variantsComplete reports a longer list.
     variants(first: 250) {
@@ -130,15 +130,16 @@ export const PRODUCT_WITH_VARIANTS_FRAGMENT = gql(
       edges {
         node {
           ...ProductVariantFields
-          ...BundleRelationshipFields
+          ...BundleSignalFields
         }
       }
     }
   }
 `,
-  [BUNDLE_RELATIONSHIPS_FRAGMENT, PRODUCT_FRAGMENT],
+  [BUNDLE_SIGNAL_FRAGMENT, PRODUCT_FRAGMENT],
 );
 
+// Card fields refresh listings only when their Shopify Events paths are in PRODUCT_CARD_FIELDS in lib/cache-tags/server.ts.
 export const PRODUCT_CARD_FRAGMENT = gql(
   `#graphql
   fragment ProductCardFields on Product {

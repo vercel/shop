@@ -1,4 +1,4 @@
-// Cached reads and the Shopify webhook both build tags here, so a webhook always invalidates the tags reads set.
+// Cached reads build tags here, and server.ts maps Shopify changes to the same tags. Entity tags take numeric Shopify IDs; `*Handle` tags mark a by-handle lookup, which only a create or a handle change can redirect.
 export const CACHE_TAGS = {
   article: (blogHandle: string, articleHandle: string) => `article-${blogHandle}-${articleHandle}`,
   articles: "articles",
@@ -6,16 +6,21 @@ export const CACHE_TAGS = {
   blog: (handle: string) => `blog-${handle}`,
   blogs: "blogs",
   blogsIndex: "blogs-index",
-  collection: (handleOrId: string) => `collection-${handleOrId}`,
+  collection: (id: string) => `collection-${id}`,
+  collectionHandle: (handle: string) => `collection-handle-${handle}`,
   collections: "collections",
   collectionsIndex: "collections-index",
-  metaobject: (handle: string) => `metaobject-${handle}`,
+  metaobject: (id: string) => `metaobject-${id}`,
+  // Metaobject handles are unique only within their type.
+  metaobjectHandle: (type: string, handle: string) => `metaobject-handle-${type}/${handle}`,
   metaobjects: "metaobjects",
   page: (handle: string) => `page-${handle}`,
   pages: "pages",
   policies: "policies",
-  product: (handleOrId: string) => `product-${handleOrId}`,
+  product: (id: string) => `product-${id}`,
+  productCard: (id: string) => `product-card-${id}`,
+  productHandle: (handle: string) => `product-handle-${handle}`,
   products: "products",
   productsIndex: "products-index",
-  recommendations: (handle: string) => `recommendations-${handle}`,
+  recommendations: (productId: string) => `recommendations-${productId}`,
 } as const;

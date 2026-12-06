@@ -78,12 +78,12 @@ export async function fetchMenu({
 }: {
   handle: string;
   locale?: CommerceLocale;
-}): Promise<MenuItem[] | null> {
+}): Promise<MenuItem[] | undefined> {
   const response = await storefront.request(GET_MENU_QUERY, { locale, variables: { handle } });
   assertStorefrontOk(response, "getMenu");
 
   const menu = response.data.menu;
-  if (!menu || menu.items.length === 0) return null;
+  if (!menu || menu.items.length === 0) return undefined;
 
   const internalHosts = [
     process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "",
@@ -105,15 +105,16 @@ export async function fetchMenu({
 }
 ```
 
-If you add fields, validate the document with the Shopify AI Toolkit first.
+Account menu items resolve only when `shopConfig.auth.isEnabled`. If you add fields, validate the document with the `shopify-ai-toolkit` skill.
 
 ## 2. Cache the menu
 
-Create `lib/menu/server.ts`:
+Add `menus: "menus",` to `CACHE_TAGS` in `lib/cache-tags/index.ts`, alphabetically. Create `lib/menu/server.ts`:
 
 ```ts
 import { cacheLife, cacheTag } from "next/cache";
 
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import type { CommerceLocale } from "@/lib/config/types";
 import type { MenuItem } from "@/lib/menu/types";
 import { fetchMenu } from "@/lib/shopify/operations/menu/server";
@@ -121,10 +122,10 @@ import { fetchMenu } from "@/lib/shopify/operations/menu/server";
 export async function getMenu(params: {
   handle: string;
   locale?: CommerceLocale;
-}): Promise<MenuItem[] | null> {
+}): Promise<MenuItem[] | undefined> {
   "use cache: remote";
   cacheLife("max");
-  cacheTag("menus");
+  cacheTag(CACHE_TAGS.menus);
 
   return fetchMenu(params);
 }
@@ -159,8 +160,6 @@ curl -X POST "https://your-store.example.com/api/revalidate?tag=menus" \
   -H "Authorization: Bearer $REVALIDATE_SECRET"
 ```
 
-Any scheduler or automation that can send that request can refresh menus on a schedule.
-
 ## Verification
 
 - Nav and footer render Shopify menu items, with internal links as storefront paths such as `/collections/all` and external links unchanged.
@@ -171,6 +170,6 @@ Any scheduler or automation that can send that request can refresh menus on a sc
 ## Guardrails
 
 - Keep the inline fallbacks so a missing menu or Storefront error never leaves a blank nav.
-- Keep `cacheLife("max")` with the `menus` tag and refresh through `POST /api/revalidate`; do not shorten the cache life to pick up edits.
+- Keep `cacheLife("max")` with `CACHE_TAGS.menus` and refresh through `POST /api/revalidate`; do not shorten the cache life to pick up edits.
 - In a localized or Markets-enabled store, pass the commerce locale to `getMenu` from each caller; do not read locale from request headers inside the cached read.
 - Fallback labels belong beside the consuming component; Shopify menu translations and storefront fallback copy are separate.

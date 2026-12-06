@@ -38,14 +38,17 @@ Use the `build-shop` skill for route work and audits; it documents the rendering
 
 ## This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
 
 ## Shopify
 
 - Read the installed Hydrogen README and bundled skills before changing an SDK integration; React Router loaders, actions, and Oxygen setup do not apply.
-- Write GraphQL with `gql()` from `@shopify/hydrogen` or `@shopify/hydrogen/customer-account`, and type responses with `ResultOf<typeof DOC>`. Validate documents with the `shopify-ai-toolkit` skill or official Shopify documentation, never by guessing; `shopify-graphql-reference` covers placement.
+- Build Hydrogen request contexts with `getShopifyI18n(locale)` from `lib/shopify/i18n/index.ts`, keeping one single-locale definition per commerce context.
+- Write GraphQL with `gql()` from `@shopify/hydrogen` or `@shopify/hydrogen/customer-account`, and type responses with `ResultOf<typeof DOC>` from `lib/shopify/types.ts`. Validate documents with the `shopify-ai-toolkit` skill or official Shopify documentation, never by guessing; `shopify-graphql-reference` covers placement.
 - `lib/cart/types.ts` derives cart types from Hydrogen's handlers, the one exception to domain types; `components/ui/` still never sees them.
 - Customer accounts are opt-in through `shopConfig.auth.isEnabled`. `CUSTOMER_ACCOUNT_SESSION_SECRET` is app-generated, not the Shopify client secret.
 
@@ -109,3 +112,11 @@ Run `pnpm check` after every change; it lints, checks formatting, and typechecks
 Default to none. A comment is one line stating a hidden constraint, upstream workaround, or non-obvious invariant that an agent would otherwise break. Never narrate code, reference current work, add banners, or leave a `TODO` without `TODO(handle): reason`. Keep tooling directives and generated or license headers.
 
 <!-- END:vercel-shop-style -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

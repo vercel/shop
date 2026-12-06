@@ -17,17 +17,17 @@ Infer the mode from the user's request:
 
 ## Inspect the project
 
-Read applicable `AGENTS.md` instructions, project structure, dependency versions, scripts, configuration, and relevant source. Inspect git status and staged/unstaged diffs, including untracked files, before proposing edits. Identify the storefront root: the upstream repository root maps to it, which is not necessarily the downstream repository root.
+Read applicable `AGENTS.md` instructions, project structure, dependency versions, scripts, configuration, and relevant source. Inspect git status and staged/unstaged diffs, including untracked files, before proposing edits. Identify the storefront root: the directory containing `.vercel-shop/template.json`, or `AGENTS.md` when that file is missing. It is not necessarily the downstream repository root.
 
 Preserve dirty state, merchant design, custom features, integrations, and intentional departures from the template. Never overwrite custom code with template files, or reset, stash, commit, or push without explicit permission. Stop if selected work cannot be separated safely from existing edits.
 
 Keep each change within its owner. The project's `AGENTS.md` names the three owners, their directories, and the invariants a change must not cross.
 
-Inline English copy and `shopConfig.localization` are template defaults, not a migration mandate. Preserve next-intl, catalogs, scoped providers, locale routing, custom market selection, and intentional operation and cache locale inputs; never label them obsolete drift. A requested simplification must assess copy, formatting, commerce country and language, public URLs, and migration parity separately; currency stays Shopify-owned, and copy an item adds belongs in every catalog.
+Localization customizations are not drift: preserve next-intl, catalogs, locale routing, custom market selection, and intentional locale inputs. A requested simplification must assess copy, formatting, commerce country and language, public URLs, and migration parity separately, and copy a release item adds belongs in every catalog.
 
 ## Find the base and target releases
 
-The base is `version` in `.vercel-shop/template.json` at the storefront root, such as `{ "version": "2026.10.0" }`. `.vercel-shop/bootstrap.json`, from the retired `create-vercel-shop` CLI, does not name a release.
+The base is `version` in `.vercel-shop/template.json` at the storefront root, such as `{ "version": "2026.10.0" }`. `.vercel-shop/bootstrap.json`, from the retired `create-vercel-shop` CLI, carries a pre-release `templateVersion` such as `0.1.0`, not a `template@` release.
 
 Prefer public GitHub inspection with `gh`. List stable releases and take the newest as the target unless the user names one:
 
@@ -78,7 +78,7 @@ Confirm the selected changes before editing; an explicit selection in the user's
 
 Apply one selected change at a time in the project's own idiom, adapting behavior instead of copying files. Use relevant available skills and installed dependency documentation. Keep edits small and reviewable; avoid unrelated dependency, configuration, or design changes.
 
-Run the item's `Validate` steps and the existing relevant formatting, lint, typecheck, build, or direct runtime checks after each change. Do not add tests or test infrastructure unless requested. If validation fails, stop and report the failure; do not continue or revert user-owned edits without permission. Review the final diff for scope and preservation of customizations.
+Run the item's `Validate` steps and the existing relevant formatting, lint, typecheck, build, or direct runtime checks after each change. After a change to `package.json` or `pnpm-lock.yaml`, run `pnpm install` before validating. Do not add tests or test infrastructure unless requested. If validation fails, stop and report the failure; do not continue or revert user-owned edits without permission. Review the final diff for scope and preservation of customizations.
 
 Finish each release before starting the next. When every item in a release is applied, already present, not applicable, or skipped by the user, and validation passes, set `version` in `.vercel-shop/template.json` to that release. The version records the last release whose changes were all decided, not that the storefront matches the template. If a release is left incomplete, keep the previous version and list its open items. Do not change `package.json` `version`.
 
@@ -93,5 +93,7 @@ upstream=$(mktemp -d) &&
 git clone --filter=blob:none --no-checkout https://github.com/vercel/shop.git "$upstream" &&
 git -C "$upstream" diff --name-status "template@$from" "template@$to"
 ```
+
+Read a file at a tag with `git -C "$upstream" show "template@$to:<path>"`; a blobless clone fetches the blob on demand.
 
 If releases, notes, or tags cannot be fetched, report the blocker; do not claim the storefront is current or apply an unverified upgrade. Keep scratch data outside the project.

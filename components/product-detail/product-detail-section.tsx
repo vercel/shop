@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, Suspense } from "react";
 
-import { BundleComponents, BundleParents } from "@/components/product-detail/bundle-components";
+import { BundleRelationships } from "@/components/product-detail/bundle-components";
 import { BuyButtons, PurchaseOptions } from "@/components/product-detail/buy-buttons";
 import { BuyWithShopLogo } from "@/components/product-detail/buy-with-shop-logo";
 import { ComplementaryProducts } from "@/components/product-detail/complementary-products";
@@ -218,12 +218,19 @@ function ProductInfoArea({
         )}
       </div>
 
-      {!product.isGiftCard && shopConfig.pdp.bundles.isEnabled ? (
-        <BundleRelationships variant={product.defaultVariant} />
+      {!product.isGiftCard &&
+      shopConfig.pdp.bundles.isEnabled &&
+      (product.defaultVariant?.hasBundleComponents || product.defaultVariant?.hasBundleParents) ? (
+        <BundleRelationships productId={product.id} variantId={product.defaultVariant.id} />
       ) : null}
 
       {!product.isGiftCard && shopConfig.pdp.complementaryProducts.isEnabled ? (
-        <ComplementaryProducts handle={handle} limit={4} title="Pairs Well With" />
+        <ComplementaryProducts
+          handle={handle}
+          limit={4}
+          productId={product.id}
+          title="Pairs Well With"
+        />
       ) : null}
 
       <ProductInfoDescription descriptionHtml={descriptionHtml} />
@@ -320,18 +327,6 @@ function ProductInfoFallback({
           variant={product.defaultVariant}
         />
       )}
-    </div>
-  );
-}
-
-// Bundle relationships are product-level, so keep them in the static shell.
-function BundleRelationships({ variant }: { variant: ProductVariant | undefined }) {
-  if (!variant) return null;
-  if (variant.components.length === 0 && variant.bundleParents.length === 0) return null;
-  return (
-    <div className="grid gap-5">
-      <BundleComponents components={variant.components} title="Bundle Includes" />
-      <BundleParents variants={variant.bundleParents} title="Available in Bundles" />
     </div>
   );
 }

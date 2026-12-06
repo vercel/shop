@@ -8,6 +8,7 @@ import {
 
 import { shopConfig } from "@/lib/config";
 import type { CommerceLocale } from "@/lib/config/types";
+import { getShopifyI18n } from "@/lib/shopify/i18n";
 import { logShopifyDebug } from "@/lib/shopify/logging/server";
 import type { ResultOf, StorefrontResponse } from "@/lib/shopify/types";
 
@@ -73,7 +74,7 @@ function getClient(
 ): StorefrontClient {
   return createRequestStorefrontClient(
     createShopifyRequestContext({
-      i18n: { country, language },
+      i18n: getShopifyI18n({ country, language }),
       // An empty request ID suppresses Hydrogen's synchronous UUID fallback.
       request: new Request(`https://${SHOPIFY_STORE_DOMAIN}`, {
         headers: { "x-request-id": "" },

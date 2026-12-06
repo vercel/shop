@@ -1,6 +1,6 @@
 import { gql } from "@shopify/hydrogen";
 
-import { BUNDLE_RELATIONSHIPS_FRAGMENT } from "@/lib/shopify/fragments/bundle";
+import { BUNDLE_SIGNAL_FRAGMENT } from "@/lib/shopify/fragments/bundle";
 
 // Money and Image selections are inlined so diamond-shaped fragment composition never emits one leaf fragment twice.
 
@@ -59,9 +59,9 @@ export const PRODUCT_VARIANT_FRAGMENT = gql(
 export const PURCHASABLE_PRODUCT_VARIANT_FRAGMENT = gql(
   `#graphql
   fragment PurchasableProductVariantFields on ProductVariant {
-    ...BundleRelationshipFields
+    ...BundleSignalFields
     ...ProductVariantFields
   }
 `,
-  [BUNDLE_RELATIONSHIPS_FRAGMENT, PRODUCT_VARIANT_FRAGMENT],
+  [BUNDLE_SIGNAL_FRAGMENT, PRODUCT_VARIANT_FRAGMENT],
 );

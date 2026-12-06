@@ -1,29 +1,79 @@
-import crypto from "node:crypto";
-
 import { revalidateTag } from "next/cache";
+import { z } from "zod";
 
-import { CACHE_TAGS } from "@/lib/cache-tags";
-import { getNumericShopifyId } from "@/lib/shopify/id/server";
+import {
+  getCollectionChangeTags,
+  getMetaobjectChangeTags,
+  getProductChangeTags,
+} from "@/lib/cache-tags/server";
+import type { ResourceAction } from "@/lib/cache-tags/types";
+import { shopConfig } from "@/lib/config";
+import { verifyShopifyHmac } from "@/lib/shopify/hmac/server";
 
 const SHOPIFY_WEBHOOK_SECRET = process.env.SHOPIFY_WEBHOOK_SECRET;
 
-function verifyWebhook(body: string, hmacHeader: string | null, secret: string): boolean {
-  if (!hmacHeader) return false;
+const WEBHOOK_PAYLOAD = z.object({
+  admin_graphql_api_id: z.string().nullish(),
+  handle: z.string().nullish(),
+  id: z.union([z.number(), z.string()]).nullish(),
+  type: z.string().nullish(),
+});
 
-  const expected = crypto.createHmac("sha256", secret).update(body, "utf8").digest();
-  const received = Buffer.from(hmacHeader, "base64");
+type WebhookPayload = z.infer<typeof WEBHOOK_PAYLOAD>;
 
-  return expected.length === received.length && crypto.timingSafeEqual(expected, received);
+function parsePayload(topic: string, body: string): WebhookPayload {
+  try {
+    const parsed = WEBHOOK_PAYLOAD.safeParse(JSON.parse(body));
+    if (parsed.success) return parsed.data;
+  } catch {}
+  console.error(`[Shopify Webhook] Could not parse ${topic} payload; only broad tags invalidated`);
+  return {};
+}
+
+// Metaobject payloads carry the GID in `id`, and older payloads only a numeric ID, so normalize to the GID the tag builders expect.
+function toGid(type: string, payload: WebhookPayload): string | undefined {
+  if (payload.admin_graphql_api_id) return payload.admin_graphql_api_id;
+  if (payload.id === undefined || payload.id === null) return undefined;
+  const id = String(payload.id);
+  return id.startsWith("gid://") ? id : `gid://shopify/${type}/${id}`;
+}
+
+function getWebhookTags(topic: string, body: string): string[] {
+  const [resource, event] = topic.split("/");
+  if (resource !== "collections" && resource !== "metaobjects" && resource !== "products") {
+    return [];
+  }
+
+  const action: ResourceAction = event === "create" || event === "delete" ? event : "update";
+  const payload = parsePayload(topic, body);
+
+  if (resource === "products") {
+    return getProductChangeTags({ action, handle: payload.handle, id: toGid("Product", payload) });
+  }
+  if (resource === "collections") {
+    return getCollectionChangeTags({
+      action,
+      handle: payload.handle,
+      id: toGid("Collection", payload),
+    });
+  }
+  return getMetaobjectChangeTags({
+    handle: payload.handle,
+    id: toGid("Metaobject", payload),
+    type: payload.type,
+  });
 }
 
 export async function POST(request: Request) {
-  if (!SHOPIFY_WEBHOOK_SECRET) return new Response(null, { status: 404 });
+  if (!shopConfig.shopify.webhooks.isEnabled || !SHOPIFY_WEBHOOK_SECRET) {
+    return new Response(null, { status: 404 });
+  }
 
   const body = await request.text();
   const hmacHeader = request.headers.get("x-shopify-hmac-sha256");
   const topic = request.headers.get("x-shopify-topic");
 
-  if (!verifyWebhook(body, hmacHeader, SHOPIFY_WEBHOOK_SECRET)) {
+  if (!verifyShopifyHmac(body, hmacHeader, SHOPIFY_WEBHOOK_SECRET)) {
     console.error("Invalid Shopify webhook signature");
     return Response.json({ error: "Invalid signature" }, { status: 401 });
   }
@@ -32,89 +82,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Missing topic header" }, { status: 400 });
   }
 
-  const tagsInvalidated: string[] = [];
-
-  if (topic.startsWith("products/")) {
-    // Product tags cascade through every surface without purging the full catalog.
-    const productTags: string[] = [];
-
-    if (topic === "products/create" || topic === "products/delete") {
-      productTags.push(CACHE_TAGS.productsIndex);
-    }
-
-    try {
-      const payload = JSON.parse(body);
-      if (payload.handle) {
-        productTags.push(CACHE_TAGS.product(payload.handle));
-        productTags.push(CACHE_TAGS.recommendations(payload.handle));
-      }
-      if (payload.admin_graphql_api_id) {
-        const numericId = getNumericShopifyId(payload.admin_graphql_api_id);
-        if (numericId) {
-          productTags.push(CACHE_TAGS.product(numericId));
-        }
-      } else if (payload.id) {
-        productTags.push(CACHE_TAGS.product(String(payload.id)));
-      }
-    } catch {
-      console.error("[Shopify Webhook] Could not parse products payload; no tags invalidated");
-    }
-
-    for (const tag of productTags) {
-      revalidateTag(tag, { expire: 0 });
-      tagsInvalidated.push(tag);
-    }
-  }
-
-  if (topic.startsWith("collections/")) {
-    // Create/delete also invalidate the collection index; the broad tag is break-glass only.
-    const collectionTags: string[] = [];
-
-    if (topic === "collections/create" || topic === "collections/delete") {
-      collectionTags.push(CACHE_TAGS.collectionsIndex);
-    }
-
-    try {
-      const payload = JSON.parse(body);
-      if (payload.handle) {
-        collectionTags.push(CACHE_TAGS.collection(payload.handle));
-      }
-      if (payload.admin_graphql_api_id) {
-        const numericId = getNumericShopifyId(payload.admin_graphql_api_id);
-        if (numericId) {
-          collectionTags.push(CACHE_TAGS.collection(numericId));
-        }
-      } else if (payload.id) {
-        collectionTags.push(CACHE_TAGS.collection(String(payload.id)));
-      }
-    } catch {
-      console.error("[Shopify Webhook] Could not parse collections payload");
-    }
-
-    for (const tag of collectionTags) {
-      revalidateTag(tag, { expire: 0 });
-      tagsInvalidated.push(tag);
-    }
-  }
-
-  if (topic.startsWith("metaobjects/")) {
-    // Metaobjects are low-cardinality, so fire the broad tag too (unlike catalog) — aggregate reads refresh without per-type index tags.
-    const metaobjectTags: string[] = [CACHE_TAGS.metaobjects];
-
-    try {
-      const payload = JSON.parse(body);
-      if (payload.handle) {
-        metaobjectTags.push(CACHE_TAGS.metaobject(payload.handle));
-      }
-    } catch {
-      console.error("[Shopify Webhook] Could not parse metaobjects payload");
-    }
-
-    for (const tag of metaobjectTags) {
-      revalidateTag(tag, { expire: 0 });
-      tagsInvalidated.push(tag);
-    }
-  }
+  const tagsInvalidated = getWebhookTags(topic, body);
+  for (const tag of tagsInvalidated) revalidateTag(tag, { expire: 0 });
 
   return Response.json({
     success: true,

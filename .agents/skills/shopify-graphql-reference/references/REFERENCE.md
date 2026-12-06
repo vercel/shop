@@ -7,7 +7,7 @@
 | Shopify fields, types, arguments, enums, API versions, examples, and operation validation                                    | Shopify AI Toolkit |
 | Operation file, shared fragments, locale helpers, response types, domain transforms, cache role, tags, and route composition | Vercel Shop        |
 
-Never duplicate Shopify API reference material here. Re-run Shopify validation whenever the final document changes.
+Never duplicate Shopify API reference material here.
 
 ## Data flow
 
@@ -24,10 +24,10 @@ Do not add an internal HTTP hop between a Server Component and `lib/shopify/oper
 - Compose fragments by passing them as the second `gql(source, [FRAGMENT_A, FRAGMENT_B])` argument. Never interpolate a fragment string into another document.
 - Do not add a separate `MoneyFields` or `ImageFields` fragment. Inline `amount currencyCode` and `url altText width height`; two fragments that both embed the same leaf fragment would emit it twice in one document.
 - Keep documents static. Pass dynamic values as GraphQL variables or choose between separate static documents at the call site.
-- Call `storefront.request(QUERY, { variables })` for deployment defaults, or pass `locale: { country, language }` for explicit commerce context, then `assertStorefrontOk(response, operationName)`. `locale` is a `CommerceLocale` object from `lib/config/types.ts`, not the formatting locale string. Result and variable types come from the document; do not write a response type. Declare `$country: CountryCode` and `$language: LanguageCode` and omit them from `variables` — the wrapper injects them from that context. A same-named variable of another type, such as a `String!` metafield key, is yours to pass.
+- Call `storefront.request(QUERY, { variables })` for deployment defaults, or pass `locale: { country, language }` for explicit commerce context, then `assertStorefrontOk(response, operationName)`. `locale` is a `CommerceLocale` object from `lib/config/types.ts`, not the formatting locale string. Result and variable types come from the document; do not write a response type. Declare `$country: CountryCode` and `$language: LanguageCode` and omit them from `variables` — Hydrogen's client fills them from the request context's locale. A same-named variable of another type, such as a `String!` metafield key, is yours to pass.
 - Derive raw Shopify types for transforms with `ResultOf<typeof FRAGMENT>` (Storefront) or `CustomerAccountResultOf<typeof FRAGMENT>` (Customer Account), imported from `lib/shopify/types.ts`, instead of hand-writing interfaces. Keep named resource contracts in the owning domain's `types.ts`; do not import shared types from a transport or operation's `server.ts`.
 - Select `__typename` on union or interface fields (`node`, `nodes`, `search` results) and narrow with `node.__typename === "Product"`.
-Shopify AI Toolkit validates documents; there is no local schema gate, and typecheck does not catch invalid fields. Exercise a new or changed operation against the store once.
+There is no local schema gate, and typecheck does not catch invalid fields. Exercise a new or changed operation against the store once.
 
 ## Choose cache behavior from the consumer
 
@@ -47,18 +47,14 @@ Inspect the transport and operation signatures before changing them: existing `l
 
 ## Invalidation
 
-- Reuse established product, collection, menu, recommendation, sitemap, and CMS tags; carts have no public cache tags.
-- Add a new tag only when the webhook or mutation path can invalidate it correctly.
-- Keep public-content tags aligned with `app/api/webhooks/shopify/route.ts` and the `/api/revalidate` tags listed in the Webhooks docs; callers pass those names.
+- Reuse tags from `lib/cache-tags/index.ts`, which cached reads and the change builders in `lib/cache-tags/server.ts` both use, so a Shopify change always invalidates the tags reads set. Carts have no public cache tags.
+- Add a new tag only when a mutation path or a change builder in `lib/cache-tags/server.ts` can invalidate it correctly. Both `/api/webhooks/shopify` and `/api/events/shopify` call those builders, so a new cached Shopify read adds or extends one.
+- Tag a product, collection, recommendation set, or metaobject by its numeric Shopify ID, after the fetch when the read looks it up by handle; every webhook and Events delivery carries the ID. A by-handle read also takes its `*Handle` lookup tag, and a lookup that finds nothing takes the type's index tag instead of an ID tag, so a create or handle change fills it.
+- Reads that show products as cards tag them with `tagProductCards`, and the PDP uses `tagProducts`. A card field Shopify Events can report also goes in `PRODUCT_CARD_FIELDS` in `lib/cache-tags/server.ts`, or edits to it never refresh listings.
+- Keep the `/api/revalidate` tags listed in the Webhooks docs aligned with `lib/cache-tags/index.ts`; callers pass those names.
 - Never rely on public cache invalidation for Customer Account privacy or authorization.
 
 ## Completion checklist
 
-- Shopify AI Toolkit validated the final document against the intended API version.
-- The integrated document has been exercised against the store or validated with the toolkit after its final edit.
-- The operation lives in the closest domain file and uses existing transport.
-- Cache behavior follows render role, not a blanket default.
-- Locale variables flow through existing helpers when applicable.
-- Catalog/account raw types and presentation types remain separated by a transform; cart types remain handler-derived.
-- Public-content mutations invalidate affected tags; cart mutations reconcile through Hydrogen without public cache invalidation.
+- The final document is Shopify AI Toolkit-validated and exercised against the store.
 - Direct visits, client navigation, failure states, and affected commerce flows pass.

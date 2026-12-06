@@ -9,13 +9,19 @@ import type { ProductCard } from "@/lib/product/types";
 export async function ComplementaryProducts({
   handle,
   limit,
+  productId,
   title,
 }: {
   handle: string;
   limit: number;
+  productId: string;
   title: string;
 }) {
-  const complementary = await getProductRecommendations({ handle, intent: "COMPLEMENTARY" });
+  const complementary = await getProductRecommendations({
+    handle,
+    intent: "COMPLEMENTARY",
+    productId,
+  });
   if (complementary.length === 0) return null;
   return (
     <div className="grid gap-2.5" data-slot="complementary-products">

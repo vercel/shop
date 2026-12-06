@@ -19,6 +19,6 @@ Ask for the target directory if the user did not provide one. Always pass it exp
 3. Confirm the project contains `AGENTS.md`, `.agents/skills/`, `app/`, `components/`, `lib/shopify/`, and `package.json`, then read its `AGENTS.md` before changing anything.
 4. Ask one optional follow-up: **Connect an existing Shopify store now?**
 
-   If yes, ask only for the store's admin URL or `.myshopify.com` domain, then follow [references/storefront-token.md](references/storefront-token.md) to reuse or create a public Storefront token before sending the user to the Headless channel. If no, finish with the normal environment setup as the next step.
+   If yes, ask only for the store's admin URL or `.myshopify.com` domain, then follow [references/storefront-token.md](references/storefront-token.md) to reuse or create a public Storefront token and confirm a product renders. If no, finish with the normal environment setup as the next step.
 
 Return the generated project path, whether a Shopify store was connected, and whether dependency installation needs a retry.
