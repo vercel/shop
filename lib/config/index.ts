@@ -30,6 +30,11 @@ export const shopConfig = {
     checkLevel: "basic",
     isEnabled: false,
   },
+  cart: {
+    orderNote: {
+      isEnabled: true,
+    },
+  },
   localization: {
     country: "US",
     language: "EN",

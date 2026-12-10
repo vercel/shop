@@ -1,6 +1,6 @@
 import { shopConfig } from "@/lib/config";
 import { escapeMarkdown, markdownFrontmatter } from "@/lib/markdown";
-import { formatPrice } from "@/lib/money";
+import { formatPrice, formatUnitPrice } from "@/lib/money";
 import type { Money } from "@/lib/money/types";
 import { isMarkedDown } from "@/lib/product";
 import type { ProductDetails } from "@/lib/product/types";
@@ -37,6 +37,14 @@ function priceLine(product: ProductDetails, locale: string): string {
     parts.push(
       `**${format(minVariantPrice)} – ${format(maxVariantPrice)}** across ${product.variantsCount} variants`,
     );
+  }
+
+  if (
+    product.hasUniformPricing &&
+    product.hasUniformUnitPricing &&
+    product.defaultVariant?.unitPrice
+  ) {
+    parts.push(formatUnitPrice(product.defaultVariant.unitPrice, locale));
   }
 
   if (product.compareAtPrice && isMarkedDown(product.price.amount, product.compareAtPrice.amount)) {

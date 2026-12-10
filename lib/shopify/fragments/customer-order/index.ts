@@ -21,8 +21,37 @@ export const ORDER_FRAGMENT = gql(
   `#graphql
   fragment OrderFields on Order {
     ...OrderSummaryFields
+    discountInformation {
+      allOrderLevelAppliedDiscounts {
+        discountValue {
+          amount
+          currencyCode
+        }
+        title
+      }
+      totalDiscounts {
+        amount
+        currencyCode
+      }
+    }
+    fulfillments(first: 20) {
+      nodes {
+        createdAt
+        estimatedDeliveryAt
+        id
+        latestShipmentStatus
+        status
+        trackingInformation {
+          company
+          number
+          url
+        }
+      }
+    }
     lineItems(first: 50) {
       nodes {
+        giftCard
+        id
         image {
           altText
           height
@@ -30,11 +59,24 @@ export const ORDER_FRAGMENT = gql(
           width
         }
         quantity
+        sellingPlan {
+          name
+          sellingPlanId
+        }
         title
+        totalDiscount {
+          amount
+          currencyCode
+        }
         totalPrice {
           amount
           currencyCode
         }
+        totalPriceBeforeDiscounts {
+          amount
+          currencyCode
+        }
+        variantId
         variantTitle
       }
     }
@@ -43,6 +85,14 @@ export const ORDER_FRAGMENT = gql(
     }
     statusPageUrl
     subtotal {
+      amount
+      currencyCode
+    }
+    subtotalBeforeDiscounts {
+      amount
+      currencyCode
+    }
+    totalRefunded {
       amount
       currencyCode
     }

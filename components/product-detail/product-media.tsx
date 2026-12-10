@@ -1,29 +1,32 @@
 "use client";
 
 import { cn } from "cn";
+import { PlayIcon } from "lucide-react";
 import Image, { getImageProps } from "next/image";
 import { type ReactNode, useEffect, useState } from "react";
 import { preload } from "react-dom";
 
 import { AutoPlayVideo } from "@/components/ui/auto-play-video";
 import { ImagePlaceholder } from "@/components/ui/image-placeholder";
-import type { Image as ImageType, Video } from "@/lib/media/types";
+import type { ExternalVideo, Image as ImageType, Video } from "@/lib/media/types";
 
-import { Lightbox, LightboxTrigger } from "./lightbox";
+import { Lightbox, LightboxTrigger, LightboxVideoTrigger } from "./lightbox";
 
 type MediaItem =
-  | { type: "image"; image: ImageType }
+  | { externalVideo: ExternalVideo; type: "externalVideo" }
+  | { image: ImageType; type: "image" }
   | { type: "placeholder" }
   | { type: "video"; video: Video };
 
 function mediaKey(item: MediaItem) {
+  if (item.type === "externalVideo") return item.externalVideo.id;
   if (item.type === "image") return item.image.url;
   if (item.type === "video") return item.video.url;
   return "placeholder";
 }
 
 // `preload` alone does not set high fetch priority; other images stay lazy so the hidden carousel or grid never downloads.
-const LCP_IMAGE_PROPS = { fetchPriority: "high", loading: "eager", preload: true } as const;
+const LCP_IMAGE_PROPS = { fetchPriority: "high", preload: true } as const;
 
 const LAZY_IMAGE_PROPS = { loading: "lazy" } as const;
 
@@ -72,6 +75,56 @@ function MediaImage({
       {...(priority ? LCP_IMAGE_PROPS : LAZY_IMAGE_PROPS)}
       draggable={false}
     />
+  );
+}
+
+function isShopifyCdnUrl(url: string): boolean {
+  try {
+    return new URL(url).hostname === "cdn.shopify.com";
+  } catch {
+    return false;
+  }
+}
+
+function MediaExternalVideo({
+  className,
+  item,
+  priority,
+  title,
+}: {
+  className?: string;
+  item: Extract<MediaItem, { type: "externalVideo" }>;
+  priority: boolean;
+  title: string;
+}) {
+  const { alt, previewImage } = item.externalVideo;
+  const label = alt || title;
+  return (
+    <LightboxVideoTrigger ariaLabel={`Play video: ${label}`} video={item.externalVideo}>
+      {previewImage ? (
+        <Image
+          alt={previewImage.altText || label}
+          className={cn("absolute inset-0 size-full object-cover", className)}
+          draggable={false}
+          height={previewImage.height}
+          sizes="100vw"
+          src={previewImage.url}
+          unoptimized={!isShopifyCdnUrl(previewImage.url)}
+          width={previewImage.width}
+          {...(priority ? LCP_IMAGE_PROPS : LAZY_IMAGE_PROPS)}
+        />
+      ) : (
+        <ImagePlaceholder className="size-full" />
+      )}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 flex items-center justify-center bg-black/15 transition-colors group-hover:bg-black/25"
+      >
+        <span className="flex size-14 items-center justify-center rounded-full bg-background/85 text-foreground shadow-sm backdrop-blur-sm transition-transform group-hover:scale-105">
+          <PlayIcon className="size-5 translate-x-0.5 fill-current" />
+        </span>
+      </span>
+    </LightboxVideoTrigger>
   );
 }
 
@@ -169,6 +222,8 @@ function Carousel({
             >
               {item.type === "video" ? (
                 <MediaVideo item={item} priority={priority} />
+              ) : item.type === "externalVideo" ? (
+                <MediaExternalVideo item={item} priority={priority} title={title} />
               ) : item.type === "placeholder" ? (
                 <ImagePlaceholder className="size-full" />
               ) : (
@@ -215,6 +270,8 @@ function GridItem({
     <div className="relative w-full overflow-hidden aspect-square">
       {item.type === "video" ? (
         <MediaVideo item={item} priority={priority} />
+      ) : item.type === "externalVideo" ? (
+        <MediaExternalVideo item={item} priority={priority} title={title} />
       ) : item.type === "placeholder" ? (
         <ImagePlaceholder className="size-full" />
       ) : (
@@ -230,13 +287,11 @@ function Grid({
   mediaItems,
   title,
   hasColorSlot,
-  interactive = true,
   children,
 }: {
   mediaItems: MediaItem[];
   title: string;
   hasColorSlot: boolean;
-  interactive?: boolean;
   children?: ReactNode;
 }) {
   // The color slot (children) occupies the first tile when present.
@@ -246,9 +301,17 @@ function Grid({
     if (tile >= DESKTOP_GRID_PRELOAD_COUNT) break;
     // Tile 0 is the LCP image and already preloaded via next/image's `preload` prop.
     if (tile > 0 && item.type === "image") preloadDesktopGridImage(item.image);
+    else if (
+      tile > 0 &&
+      item.type === "externalVideo" &&
+      item.externalVideo.previewImage &&
+      isShopifyCdnUrl(item.externalVideo.previewImage.url)
+    ) {
+      preloadDesktopGridImage(item.externalVideo.previewImage);
+    }
   }
 
-  const grid = (
+  return (
     <div className="grid grid-cols-2 gap-2.5">
       {children}
       {mediaItems.map((item, idx) => (
@@ -262,8 +325,6 @@ function Grid({
       ))}
     </div>
   );
-
-  return interactive ? <Lightbox label={title}>{grid}</Lightbox> : grid;
 }
 
 export function ColorImageGrid({ images, title }: { images: ImageType[]; title: string }) {
@@ -299,30 +360,33 @@ export function ColorImageCarouselItems({ images, title }: { images: ImageType[]
 }
 
 export function ProductMedia({
-  otherImages,
-  videos,
-  title,
   className,
   desktopSlot,
+  externalVideos = [],
   mobileSlot,
+  otherImages,
+  title,
+  videos,
 }: {
-  otherImages: ImageType[];
-  videos: Video[];
-  title: string;
   className?: string;
   desktopSlot?: ReactNode;
+  externalVideos?: ExternalVideo[];
   mobileSlot?: ReactNode;
+  otherImages: ImageType[];
+  title: string;
+  videos: Video[];
 }) {
   const sharedMediaItems: MediaItem[] = [
     ...videos.map((video): MediaItem => ({ type: "video", video })),
     ...otherImages.map((image): MediaItem => ({ image, type: "image" })),
+    ...externalVideos.map((externalVideo): MediaItem => ({ externalVideo, type: "externalVideo" })),
   ];
 
   const hasColorSlot = !!mobileSlot || !!desktopSlot;
   const isEmpty = sharedMediaItems.length === 0 && !hasColorSlot;
   const mediaItems: MediaItem[] = isEmpty ? [{ type: "placeholder" }] : sharedMediaItems;
 
-  return (
+  const content = (
     <div className={className}>
       <div className="lg:hidden">
         <Carousel
@@ -335,15 +399,12 @@ export function ProductMedia({
         </Carousel>
       </div>
       <div className="hidden lg:block">
-        <Grid
-          mediaItems={mediaItems}
-          title={title}
-          hasColorSlot={hasColorSlot}
-          interactive={!isEmpty}
-        >
+        <Grid mediaItems={mediaItems} title={title} hasColorSlot={hasColorSlot}>
           {desktopSlot}
         </Grid>
       </div>
     </div>
   );
+
+  return isEmpty ? content : <Lightbox label={title}>{content}</Lightbox>;
 }

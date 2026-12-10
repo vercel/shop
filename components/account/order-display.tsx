@@ -15,3 +15,11 @@ export function OrderStatusBadge({ status }: { status: string }) {
     </Badge>
   );
 }
+
+export function ShipmentStatusBadge({ status }: { status: string }) {
+  return (
+    <Badge variant={status === "DELIVERED" ? "default" : "secondary"}>
+      {humanizeStatus(status)}
+    </Badge>
+  );
+}

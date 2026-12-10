@@ -7,6 +7,7 @@ import type { BrowseResults, BrowseState, SortValue } from "@/lib/collections/ty
 
 import { CollectionBrowseProvider } from "./collection-browse-provider";
 import { CollectionFilters } from "./filters";
+import { ClearFiltersLink } from "./filters-client";
 import { InfiniteProductGrid } from "./infinite-product-grid";
 import { BrowseToolbar } from "./toolbar";
 
@@ -61,6 +62,10 @@ function BrowseResultsGrid({ results }: BrowseResultsGridProps) {
         <p className="text-muted-foreground">
           {query ? `We couldn't find any products matching "${query}"` : "No products available"}
         </p>
+        <ClearFiltersLink
+          className="mt-5 inline-flex h-10 items-center justify-center rounded-lg border border-input bg-background px-5 text-sm font-medium text-foreground no-underline hover:bg-accent"
+          label="Clear all filters"
+        />
       </div>
     );
   }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { CollectionViewedTracker } from "@/components/analytics/trackers";
 import { Browse } from "@/components/collections/browse";
+import { CollectionHero } from "@/components/collections/collection-hero";
 import { BrowseFallback } from "@/components/collections/toolbar";
 import { BreadcrumbSchema } from "@/components/schema/breadcrumb-schema";
 import { CollectionSchema } from "@/components/schema/collection-schema";
@@ -32,10 +33,10 @@ export function CollectionDetailPage({
       {collection.id ? (
         <CollectionViewedTracker collection={{ handle: collection.handle, id: collection.id }} />
       ) : null}
-      <Page className="pt-2.5 md:pt-10">
-        <Container>
-          <Sections className="gap-5">
-            <CollectionHeader collection={collection} handle={handle} />
+      <Page className={collection.image ? "pt-0" : "pt-2.5 md:pt-10"}>
+        <Sections className="gap-5">
+          <CollectionHeader collection={collection} handle={handle} />
+          <Container>
             <Suspense fallback={<BrowseFallback />}>
               <Browse
                 path={`/collections/${handle}`}
@@ -45,8 +46,8 @@ export function CollectionDetailPage({
                 storeKey={handle}
               />
             </Suspense>
-          </Sections>
-        </Container>
+          </Container>
+        </Sections>
       </Page>
     </>
   );
@@ -74,7 +75,7 @@ interface CollectionHeaderProps {
 }
 
 function CollectionHeader({ collection, handle }: CollectionHeaderProps) {
-  const { description, title, updatedAt } = collection;
+  const { description, image, title, updatedAt } = collection;
 
   const breadcrumbItems = [
     { name: "Home", path: "/" },
@@ -85,12 +86,16 @@ function CollectionHeader({ collection, handle }: CollectionHeaderProps) {
     <>
       <BreadcrumbSchema items={breadcrumbItems} />
       <CollectionSchema collection={{ description, handle, title, updatedAt }} />
-      <div>
-        <h1 className="text-3xl sm:text-4xl md:text-5xl">
-          <Link href={`/collections/${handle}`}>{title}</Link>
-        </h1>
-        {description && <p className="mt-1 leading-6 text-muted-foreground">{description}</p>}
-      </div>
+      {image ? (
+        <CollectionHero description={description} handle={handle} image={image} title={title} />
+      ) : (
+        <Container>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl">
+            <Link href={`/collections/${handle}`}>{title}</Link>
+          </h1>
+          {description && <p className="mt-1 leading-6 text-muted-foreground">{description}</p>}
+        </Container>
+      )}
     </>
   );
 }

@@ -9,6 +9,14 @@ export const PRODUCT_VARIANT_FRAGMENT = gql(
   fragment ProductVariantFields on ProductVariant {
     id
     title
+    unitPrice {
+      amount
+      currencyCode
+    }
+    unitPriceMeasurement {
+      referenceUnit
+      referenceValue
+    }
     availableForSale
     price {
       amount
@@ -32,6 +40,20 @@ export const PRODUCT_VARIANT_FRAGMENT = gql(
       handle
       requiresSellingPlan
       title
+    }
+    quantityPriceBreaks(first: 10) {
+      nodes {
+        minimumQuantity
+        price {
+          amount
+          currencyCode
+        }
+      }
+    }
+    quantityRule {
+      increment
+      maximum
+      minimum
     }
     sellingPlanAllocations(first: 100) {
       nodes {

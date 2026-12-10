@@ -10,5 +10,6 @@ export type ShopifyCustomerAddress = CustomerAccountResultOf<typeof ADDRESS_FRAG
 export type ShopifyOrderSummary = CustomerAccountResultOf<typeof ORDER_SUMMARY_FRAGMENT>;
 export type ShopifyOrder = CustomerAccountResultOf<typeof ORDER_FRAGMENT>;
 export type ShopifyCustomerProfile = CustomerAccountResultOf<typeof CUSTOMER_PROFILE_FRAGMENT>;
+export type ShopifyOrderFulfillment = ShopifyOrder["fulfillments"]["nodes"][number];
 export type ShopifyLineItem = ShopifyOrder["lineItems"]["nodes"][number];
 export type ShopifyMoney = ShopifyOrderSummary["totalPrice"];

@@ -16,11 +16,38 @@ export interface CustomerProfile {
   lastName: string | null;
 }
 
+export interface OrderDiscount {
+  amount: Money;
+  title: string | null;
+}
+
+export interface OrderTrackingInfo {
+  company: string | null;
+  number: string | null;
+  url: string | null;
+}
+
+export interface OrderFulfillment {
+  createdAt: string;
+  estimatedDeliveryAt: string | null;
+  id: string;
+  latestShipmentStatus: string | null;
+  status: string | null;
+  trackingInformation: OrderTrackingInfo[];
+}
+
 export interface OrderLineItem {
+  giftCard: boolean;
+  id: string;
   image: Image | null;
   quantity: number;
+  sellingPlanId: string | null;
+  sellingPlanName: string | null;
   title: string;
+  totalDiscount: Money | null;
   totalPrice: Money | null;
+  totalPriceBeforeDiscounts: Money | null;
+  variantId: string | null;
   variantTitle: string | null;
 }
 
@@ -35,10 +62,15 @@ export interface CustomerOrderSummary {
 }
 
 export interface CustomerOrder extends CustomerOrderSummary {
+  discounts: OrderDiscount[];
+  fulfillments: OrderFulfillment[];
   lineItems: OrderLineItem[];
   shippingAddress: CustomerAddress | null;
   statusPageUrl: string;
   subtotal: Money | null;
+  subtotalBeforeDiscounts: Money | null;
+  totalDiscounts: Money | null;
+  totalRefunded: Money | null;
   totalShipping: Money | null;
   totalTax: Money | null;
 }
