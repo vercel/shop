@@ -22,6 +22,14 @@ function readRecentlyViewedProducts(): RecentlyViewedProduct[] {
   }
 }
 
+export function clearRecentlyViewedProducts(): void {
+  try {
+    localStorage.removeItem(RECENTLY_VIEWED_KEY);
+  } catch {
+    /* The overlay still works without browser storage. */
+  }
+}
+
 export function recordRecentlyViewedProduct(product: RecentlyViewedProduct): void {
   try {
     const previous = readRecentlyViewedProducts().filter((item) => item.handle !== product.handle);
@@ -35,10 +43,17 @@ export function recordRecentlyViewedProduct(product: RecentlyViewedProduct): voi
 }
 
 // Re-read on each open: the overlay outlives navigation, so a product page may have recorded a view since last time.
-export function useRecentlyViewedProducts(open: boolean): RecentlyViewedProduct[] {
+export function useRecentlyViewedProducts(open: boolean): {
+  clear: () => void;
+  products: RecentlyViewedProduct[];
+} {
   const [state, setState] = useState({ open: false, products: [] as RecentlyViewedProduct[] });
   if (state.open !== open) {
     setState({ open, products: open ? readRecentlyViewedProducts() : [] });
   }
-  return state.products;
+  const clear = () => {
+    clearRecentlyViewedProducts();
+    setState({ open, products: [] });
+  };
+  return { clear, products: state.products };
 }

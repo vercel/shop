@@ -6,6 +6,7 @@ import type {
   ProductDetails,
   ProductOption,
   ProductVariant,
+  QuantityPriceBreak,
   SelectedOption,
 } from "@/lib/product/types";
 
@@ -67,6 +68,69 @@ export function getProductPurchaseOptions(
   return { plans, selectedPlan };
 }
 
+const DEFAULT_MAX_QUANTITY = 99;
+
+export interface QuantityConstraints {
+  hasCustomRules: boolean;
+  increment: number;
+  max: number;
+  maximum?: number;
+  min: number;
+}
+
+export function getQuantityConstraints(
+  variant: Pick<ProductVariant, "quantityPriceBreaks" | "quantityRule"> | undefined,
+): QuantityConstraints {
+  const rule = variant?.quantityRule;
+  const increment = Math.max(1, rule?.increment ?? 1);
+  const min = Math.max(1, rule?.minimum ?? 1);
+  const maximum =
+    typeof rule?.maximum === "number" && rule.maximum >= min ? rule.maximum : undefined;
+  const highestBreak = variant?.quantityPriceBreaks.at(-1)?.minimumQuantity ?? 0;
+  const fallbackMax = Math.max(
+    DEFAULT_MAX_QUANTITY,
+    highestBreak * 2,
+    min + increment * (DEFAULT_MAX_QUANTITY - 1),
+  );
+  const max = maximum ?? fallbackMax;
+  return {
+    hasCustomRules: increment > 1 || min > 1 || maximum !== undefined,
+    increment,
+    max,
+    maximum,
+    min,
+  };
+}
+
+export function clampQuantityToRule(quantity: number, constraints: QuantityConstraints): number {
+  const { increment, max, min } = constraints;
+  const clamped = Math.min(max, Math.max(min, quantity));
+  const steps = Math.round((clamped - min) / increment);
+  const aligned = min + steps * increment;
+  if (aligned > max) return Math.max(min, aligned - increment);
+  return Math.max(min, aligned);
+}
+
+export function getVolumePricingTiers(
+  variant: Pick<ProductVariant, "price" | "quantityPriceBreaks" | "quantityRule"> | undefined,
+): QuantityPriceBreak[] {
+  if (!variant || variant.quantityPriceBreaks.length === 0) return [];
+  const { min } = getQuantityConstraints(variant);
+  const firstBreak = variant.quantityPriceBreaks[0];
+  if (!firstBreak || firstBreak.minimumQuantity <= min) {
+    return variant.quantityPriceBreaks;
+  }
+  return [{ minimumQuantity: min, price: variant.price }, ...variant.quantityPriceBreaks];
+}
+
+export function getActiveVolumeTierIndex(tiers: QuantityPriceBreak[], quantity: number): number {
+  let active = -1;
+  for (let i = 0; i < tiers.length; i += 1) {
+    if (quantity >= tiers[i].minimumQuantity) active = i;
+  }
+  return active;
+}
+
 // Customized bundle parents have no fixed components, so they cannot be added without a bundle builder.
 export function requiresBundleConfiguration(
   variant: Pick<ProductVariant, "hasBundleComponents" | "requiresComponents">,
@@ -83,11 +147,14 @@ function toProductFormVariant(variant: ProductVariant): ProductFormVariant {
     image: variant.image,
     price: variant.price,
     product: { handle: variant.productHandle, title: variant.productTitle },
+    quantityPriceBreaks: variant.quantityPriceBreaks,
+    quantityRule: variant.quantityRule,
     requiresBundleConfiguration: requiresBundleConfiguration(variant),
     requiresSellingPlan: variant.requiresSellingPlan,
     selectedOptions: variant.selectedOptions,
     sellingPlanAllocations: variant.sellingPlanAllocations,
     title: variant.title,
+    unitPrice: variant.unitPrice,
   };
 }
 

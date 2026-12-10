@@ -47,6 +47,11 @@ export interface ShopConfig {
     >;
     isEnabled: boolean;
   };
+  cart: {
+    orderNote: {
+      isEnabled: boolean;
+    };
+  };
   localization: CommerceLocale & {
     locale: string;
   };

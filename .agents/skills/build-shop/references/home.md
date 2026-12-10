@@ -29,7 +29,7 @@ Inspect how the route starts its catalog and marketing reads. Preserve useful pr
 - Stream sections independently when one slow collection should not block the others.
 - Render product-card text and images on the server; isolate wishlist, quick-add, or slideshow behavior.
 - Keep initial result counts bounded. Infinite scrolling must not force the initial page to ship the client state or data for every later page.
-- The home grid preloads its first four cards (`eagerCount={4}`, one row at `lg`); keep every card after that lazy.
+- The home grid loads its first four cards eagerly (`eagerCount={4}`, one row at `lg`); keep every card after that lazy.
 
 ## Marketing content
 

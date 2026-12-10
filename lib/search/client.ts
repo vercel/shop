@@ -22,6 +22,11 @@ export function usePredictiveSearch() {
     state.status !== "success"
       ? null
       : {
+          collections: state.result.items.collections.map((collection) => ({
+            handle: collection.handle,
+            id: collection.id,
+            title: collection.title,
+          })),
           products: state.result.items.products.map((product) => ({
             featuredImage: product.featuredImage
               ? {

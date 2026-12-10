@@ -1,15 +1,21 @@
+import { ExternalLinkIcon, PackageIcon, TagIcon } from "lucide-react";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { humanizeStatus, OrderStatusBadge } from "@/components/account/order-display";
+import { BuyAgainButton } from "@/components/account/buy-again-button";
+import {
+  humanizeStatus,
+  OrderStatusBadge,
+  ShipmentStatusBadge,
+} from "@/components/account/order-display";
 import { AccountPageHeader } from "@/components/account/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/content";
-import type { OrderLineItem } from "@/lib/customer/types";
-import { formatPrice } from "@/lib/money";
+import type { OrderFulfillment, OrderLineItem } from "@/lib/customer/types";
+import { formatPrice, toMinorUnits } from "@/lib/money";
 import type { Money } from "@/lib/money/types";
 import { fetchCustomerOrder } from "@/lib/shopify/operations/customer/server";
 
@@ -26,6 +32,10 @@ async function OrderDetailContent({ params }: { params: Promise<{ id: string }> 
   if (!id) notFound();
   const order = await fetchCustomerOrder(id);
   if (!order) notFound();
+
+  const subtotal =
+    order.discounts.length > 0 ? (order.subtotalBeforeDiscounts ?? order.subtotal) : order.subtotal;
+
   return (
     <>
       <AccountPageHeader title={order.name} description={formatDate(order.processedAt, "medium")} />
@@ -37,20 +47,51 @@ async function OrderDetailContent({ params }: { params: Promise<{ id: string }> 
         ) : null}
       </div>
 
+      {order.fulfillments.length > 0 ? (
+        <OrderFulfillments fulfillments={order.fulfillments} />
+      ) : null}
+
       <ul className="grid divide-y rounded-lg border">
-        {order.lineItems.map((item, index) => (
-          <OrderLineItemRow key={index} item={item} />
+        {order.lineItems.map((item) => (
+          <OrderLineItemRow key={item.id} item={item} />
         ))}
       </ul>
 
       <dl className="grid gap-2 rounded-lg border p-4 text-sm">
-        <SummaryRow label="Subtotal" money={order.subtotal} />
+        <SummaryRow label="Subtotal" money={subtotal} />
+        {order.discounts.map((discount, index) => (
+          <div
+            key={`${discount.title ?? "discount"}-${index}`}
+            className="flex items-center justify-between gap-2"
+          >
+            <dt className="flex items-center gap-1.5 text-muted-foreground">
+              <TagIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>{discount.title || "Discount"}</span>
+            </dt>
+            <dd className="font-mono tabular-nums">{`-${formatPrice(discount.amount)}`}</dd>
+          </div>
+        ))}
         <SummaryRow label="Shipping" money={order.totalShipping} />
         <SummaryRow label="Tax" money={order.totalTax} />
         <div className="flex items-center justify-between border-t pt-2 font-medium">
           <dt>Total</dt>
           <dd className="font-mono tabular-nums">{formatPrice(order.totalPrice)}</dd>
         </div>
+        {order.discounts.length === 0 && order.totalDiscounts ? (
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <dt className="flex items-center gap-1.5">
+              <TagIcon aria-hidden="true" className="size-3 shrink-0" />
+              <span>Total savings</span>
+            </dt>
+            <dd className="font-mono tabular-nums">{formatPrice(order.totalDiscounts)}</dd>
+          </div>
+        ) : null}
+        {order.totalRefunded ? (
+          <div className="flex items-center justify-between text-muted-foreground">
+            <dt>Refunded</dt>
+            <dd className="font-mono tabular-nums">{`-${formatPrice(order.totalRefunded)}`}</dd>
+          </div>
+        ) : null}
       </dl>
 
       {order.shippingAddress && order.shippingAddress.formatted.length > 0 ? (
@@ -79,9 +120,77 @@ async function OrderDetailContent({ params }: { params: Promise<{ id: string }> 
   );
 }
 
-function OrderLineItemRow({ item }: { item: OrderLineItem }) {
+function OrderFulfillments({ fulfillments }: { fulfillments: OrderFulfillment[] }) {
   return (
-    <li className="flex items-center gap-3 p-3">
+    <section aria-label="Shipments" className="grid gap-3" data-slot="order-fulfillments">
+      {fulfillments.map((fulfillment, index) => {
+        const badgeStatus = fulfillment.latestShipmentStatus ?? fulfillment.status;
+        return (
+          <div key={fulfillment.id} className="grid gap-3 rounded-lg border p-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <PackageIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                <h2 className="font-medium">
+                  {fulfillments.length > 1 ? `Shipment ${index + 1}` : "Shipment"}
+                </h2>
+              </div>
+              {badgeStatus ? <ShipmentStatusBadge status={badgeStatus} /> : null}
+            </div>
+            <div className="grid gap-0.5 text-xs text-muted-foreground">
+              <p>{`Fulfilled ${formatDate(fulfillment.createdAt, "medium")}`}</p>
+              {fulfillment.estimatedDeliveryAt ? (
+                <p>{`Estimated delivery ${formatDate(fulfillment.estimatedDeliveryAt, "medium")}`}</p>
+              ) : null}
+            </div>
+            {fulfillment.trackingInformation.length > 0 ? (
+              <ul className="grid gap-2 border-t pt-3">
+                {fulfillment.trackingInformation.map((tracking, trackingIndex) => (
+                  <li
+                    key={`${tracking.number ?? tracking.url ?? "tracking"}-${trackingIndex}`}
+                    className="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="grid gap-0.5">
+                      {tracking.company ? (
+                        <span className="text-xs text-muted-foreground">{tracking.company}</span>
+                      ) : null}
+                      {tracking.number ? (
+                        <span className="font-mono text-xs tabular-nums">{tracking.number}</span>
+                      ) : null}
+                    </div>
+                    {tracking.url ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        render={<a href={tracking.url} target="_blank" rel="noopener noreferrer" />}
+                      >
+                        Track package
+                        <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function OrderLineItemRow({ item }: { item: OrderLineItem }) {
+  const showOriginalPrice = Boolean(
+    item.totalDiscount &&
+    item.totalPrice &&
+    item.totalPriceBeforeDiscounts &&
+    toMinorUnits(
+      Number(item.totalPriceBeforeDiscounts.amount),
+      item.totalPriceBeforeDiscounts.currencyCode,
+    ) > toMinorUnits(Number(item.totalPrice.amount), item.totalPrice.currencyCode),
+  );
+
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-3">
       <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted">
         {item.image ? (
           <Image
@@ -98,11 +207,31 @@ function OrderLineItemRow({ item }: { item: OrderLineItem }) {
         {item.variantTitle ? (
           <p className="truncate text-xs text-muted-foreground">{item.variantTitle}</p>
         ) : null}
+        {item.sellingPlanName ? (
+          <p className="truncate text-xs text-muted-foreground">{item.sellingPlanName}</p>
+        ) : null}
         <p className="text-xs text-muted-foreground">× {item.quantity}</p>
       </div>
-      {item.totalPrice ? (
-        <span className="font-mono text-sm tabular-nums">{formatPrice(item.totalPrice)}</span>
-      ) : null}
+      <div className="flex items-center gap-3">
+        {item.totalPrice ? (
+          <div className="grid text-right font-mono text-sm tabular-nums">
+            <span>{formatPrice(item.totalPrice)}</span>
+            {showOriginalPrice && item.totalPriceBeforeDiscounts ? (
+              <span className="text-xs text-muted-foreground line-through">
+                {formatPrice(item.totalPriceBeforeDiscounts)}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {item.variantId && !item.giftCard && (!item.sellingPlanName || item.sellingPlanId) ? (
+          <BuyAgainButton
+            quantity={item.quantity}
+            sellingPlanId={item.sellingPlanId ?? undefined}
+            title={item.title}
+            variantId={item.variantId}
+          />
+        ) : null}
+      </div>
     </li>
   );
 }

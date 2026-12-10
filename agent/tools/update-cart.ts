@@ -1,6 +1,8 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 
+import { CART_NOTE_MAX_LENGTH } from "../../lib/cart";
+import { shopConfig } from "../../lib/config";
 import { fetchProductVariantBySelectedOptions } from "../../lib/shopify/operations/products/server";
 import { getCart, getSessionCartId, mutateCart } from "../lib/cart";
 import { productOptionsSchema } from "../lib/catalog";
@@ -42,7 +44,7 @@ const changeSchema = z.discriminatedUnion("action", [
     .strictObject({ action: z.literal("remove-discount"), code: discountCodeSchema })
     .describe("Remove a discount code from the cart."),
   z
-    .strictObject({ action: z.literal("set-note"), note: z.string().max(1000) })
+    .strictObject({ action: z.literal("set-note"), note: z.string().max(CART_NOTE_MAX_LENGTH) })
     .describe("Replace the cart note; keep any existing text the shopper wants to keep."),
 ]);
 
@@ -131,6 +133,9 @@ export default defineTool({
       case "remove-discount":
         return changeDiscountCodes(cartId, false, change.code);
       case "set-note":
+        if (!shopConfig.cart.orderNote.isEnabled) {
+          return { error: "Order notes are not enabled for this store." };
+        }
         return mutateCart(cartId, { note: change.note });
     }
   },

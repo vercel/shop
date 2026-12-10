@@ -3,7 +3,11 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, Suspense } from "react";
 
 import { BundleRelationships } from "@/components/product-detail/bundle-components";
-import { BuyButtons, PurchaseOptions } from "@/components/product-detail/buy-buttons";
+import {
+  BuyButtons,
+  PurchaseOptions,
+  VolumePricing,
+} from "@/components/product-detail/buy-buttons";
 import { BuyWithShopLogo } from "@/components/product-detail/buy-with-shop-logo";
 import { ComplementaryProducts } from "@/components/product-detail/complementary-products";
 import { GiftCardPurchaseForm } from "@/components/product-detail/gift-card-purchase-form";
@@ -12,6 +16,7 @@ import {
   ProductForm,
   ProductFormOptions,
   ProductFormPrice,
+  ProductFormUnitPrice,
 } from "@/components/product-detail/product-form";
 import {
   ProductInfoDescription,
@@ -32,8 +37,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { shopConfig } from "@/lib/config";
 import {
   getProductPurchaseOptions,
+  getQuantityConstraints,
   getSelectedColorImage,
   getSharedImages,
+  getVolumePricingTiers,
   hasColorImagePartitioning,
   toProductFormInput,
   toStaticOptionGroups,
@@ -97,6 +104,7 @@ function ProductMediaArea({
   if (!hasColorImagePartitioning(product.options)) {
     return (
       <ProductMedia
+        externalVideos={product.externalVideos}
         otherImages={product.images}
         videos={product.videos}
         title={product.title}
@@ -107,6 +115,7 @@ function ProductMediaArea({
 
   return (
     <ProductMedia
+      externalVideos={product.externalVideos}
       otherImages={getSharedImages(product.images, product.options)}
       videos={product.videos}
       title={product.title}
@@ -173,11 +182,12 @@ function ProductInfoArea({
   const showBuyLabel = uniformStock && !singleVariant;
   const allInStock = product.defaultVariant?.availableForSale ?? product.availableForSale;
   const hasOptions = options.some((option) => option.values.length > 1);
+  const hasStaticHeaderPrice = product.hasUniformPricing && product.hasUniformUnitPricing;
   return (
     <div className="grid gap-10 lg:sticky lg:top-20 lg:col-span-4">
       <div
         className="grid data-[uniform-price=true]:gap-10"
-        data-uniform-price={product.hasUniformPricing}
+        data-uniform-price={hasStaticHeaderPrice}
       >
         <div data-slot="product-info-header">
           <h1 className="text-foreground text-3xl">{product.title}</h1>
@@ -186,6 +196,9 @@ function ProductInfoArea({
               amount={product.priceRange.minVariantPrice.amount}
               currencyCode={product.priceRange.minVariantPrice.currencyCode}
               compareAtAmount={product.compareAtPriceRange?.minVariantPrice.amount}
+              unitPrice={
+                product.hasUniformUnitPricing ? product.defaultVariant?.unitPrice : undefined
+              }
             />
           ) : null}
         </div>
@@ -247,7 +260,13 @@ async function ResolvedProductPrice({
   return (
     <ProductFormPrice
       fallbackVariant={
-        variant ? { compareAtPrice: variant.compareAtPrice, price: variant.price } : undefined
+        variant
+          ? {
+              compareAtPrice: variant.compareAtPrice,
+              price: variant.price,
+              unitPrice: variant.unitPrice,
+            }
+          : undefined
       }
     />
   );
@@ -284,6 +303,8 @@ function ProductInfoContent({
           <div data-slot="product-info-price">
             {priceSlot ?? <ProductFormPrice fallbackVariant={fallbackVariant} />}
           </div>
+        ) : !product.hasUniformUnitPricing ? (
+          <ProductFormUnitPrice fallbackVariant={fallbackVariant} />
         ) : null}
         {hasOptions ? <ProductFormOptions handle={product.handle} /> : null}
         {product.isGiftCard ? (
@@ -314,7 +335,11 @@ function ProductInfoFallback({
 }) {
   return (
     <div className="grid gap-10">
-      {!product.hasUniformPricing ? <div className="h-7" aria-hidden /> : null}
+      {!product.hasUniformPricing ? (
+        <div className={product.defaultVariant?.unitPrice ? "h-12.5" : "h-7"} aria-hidden />
+      ) : !product.hasUniformUnitPricing && product.defaultVariant?.unitPrice ? (
+        <div className="h-5.5" aria-hidden />
+      ) : null}
       {hasOptions ? (
         <ProductInfoOptions options={toStaticOptionGroups(product)} hideImages />
       ) : null}
@@ -362,7 +387,7 @@ function GiftCardPurchaseFormFallback() {
   );
 }
 
-function QuantityPickerFallback() {
+function QuantityPickerFallback({ value = 1 }: { value?: number }) {
   return (
     <div
       aria-hidden="true"
@@ -372,7 +397,7 @@ function QuantityPickerFallback() {
         <MinusIcon className="size-4 shrink-0" />
       </span>
       <span className="flex h-12 w-8 items-center justify-center text-sm font-medium tabular-nums">
-        1
+        {value}
       </span>
       <span className="flex size-12 items-center justify-center">
         <PlusIcon className="size-4 shrink-0" />
@@ -391,19 +416,31 @@ function BuyButtonsFallback({
   variant: ProductVariant | undefined;
 }) {
   const { plans, selectedPlan } = getProductPurchaseOptions(variant);
+  const constraints = getQuantityConstraints(variant);
+  const volumeTiers = getVolumePricingTiers(variant);
   return (
     <div className="grid gap-2.5">
       {variant ? (
-        <PurchaseOptions
-          disabled
-          plans={plans}
-          price={variant.price}
-          requiresSellingPlan={variant.requiresSellingPlan}
-          selectedPlan={selectedPlan}
-        />
+        <>
+          <PurchaseOptions
+            disabled
+            plans={plans}
+            price={variant.price}
+            requiresSellingPlan={variant.requiresSellingPlan}
+            selectedPlan={selectedPlan}
+          />
+          <VolumePricing
+            constraints={constraints}
+            disabled
+            quantity={constraints.min}
+            tiers={volumeTiers}
+          />
+        </>
       ) : null}
       <div className="flex flex-wrap gap-2.5">
-        {shopConfig.pdp.quantityPicker.isEnabled ? <QuantityPickerFallback /> : null}
+        {shopConfig.pdp.quantityPicker.isEnabled ? (
+          <QuantityPickerFallback value={constraints.min} />
+        ) : null}
         <div className="flex h-12 min-w-40 flex-1 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground">
           {showLabel ? (allInStock ? "Add to Cart" : "Out of Stock") : null}
         </div>

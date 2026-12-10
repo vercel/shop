@@ -8,6 +8,7 @@ import { Page } from "@/components/ui/page";
 import { Sections } from "@/components/ui/sections";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuspenseCart } from "@/lib/cart/client";
+import { shopConfig } from "@/lib/config";
 
 import { CartLineItems } from "./line-item";
 import { CartSummary } from "./summary";
@@ -53,6 +54,7 @@ export function CartPageSkeleton() {
       summary={
         <div className="grid gap-5">
           <div className="grid gap-2.5">
+            {shopConfig.cart.orderNote.isEnabled ? <Skeleton className="h-4 w-24" /> : null}
             <div className="flex gap-2.5">
               <Skeleton className="h-9 flex-1" />
               <Skeleton className="h-9 w-18 rounded-lg" />

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { ProductInfoOptions } from "@/components/product-detail/product-info";
 import { ProductPrice } from "@/components/product-detail/product-price";
+import { UnitPrice } from "@/components/product/price";
 import { buildProductUrl } from "@/lib/product";
 import { ProductProvider, useProduct } from "@/lib/product/client";
 import type {
@@ -66,7 +67,7 @@ export function ProductFormOptions({ handle }: ProductFormOptionsProps) {
 export function ProductFormPrice({
   fallbackVariant,
 }: {
-  fallbackVariant: Pick<ProductFormVariant, "compareAtPrice" | "price"> | undefined;
+  fallbackVariant: Pick<ProductFormVariant, "compareAtPrice" | "price" | "unitPrice"> | undefined;
 }) {
   const { selectedVariant } = useProduct();
   const variant = selectedVariant ?? fallbackVariant;
@@ -76,6 +77,22 @@ export function ProductFormPrice({
       amount={variant.price.amount}
       currencyCode={variant.price.currencyCode}
       compareAtAmount={variant.compareAtPrice?.amount}
+      unitPrice={variant.unitPrice}
     />
+  );
+}
+
+export function ProductFormUnitPrice({
+  fallbackVariant,
+}: {
+  fallbackVariant: Pick<ProductFormVariant, "unitPrice"> | undefined;
+}) {
+  const { selectedVariant } = useProduct();
+  const unitPrice = (selectedVariant ?? fallbackVariant)?.unitPrice;
+  if (!unitPrice) return null;
+  return (
+    <div className="grid pt-0.5" data-slot="product-info-unit-price">
+      <UnitPrice className="text-sm" unitPrice={unitPrice} />
+    </div>
   );
 }

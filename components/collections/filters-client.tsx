@@ -8,7 +8,9 @@ import {
   serializeCollectionParams,
 } from "@shopify/hydrogen";
 import { useCollection, useCollectionActions } from "@shopify/hydrogen/react";
+import { cn } from "cn";
 import { CheckIcon, LoaderCircleIcon, XIcon } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   type KeyboardEvent,
   type MouseEventHandler,
@@ -26,6 +28,53 @@ import { shopConfig } from "@/lib/config";
 import { getActiveFilterBadges } from "@/lib/filters";
 import type { Filter, PriceRange } from "@/lib/filters/types";
 import { formatCurrencySymbol, formatPrice } from "@/lib/money";
+
+interface ClearFiltersLinkProps {
+  className?: string;
+  label?: string;
+}
+
+export function ClearFiltersLink({ className, label = "Clear all" }: ClearFiltersLinkProps) {
+  const activeCount = useCollection((state) => state.filters.length);
+  const { setFilters } = useCollectionActions();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  if (activeCount === 0) return null;
+
+  const nextParams = new URLSearchParams(searchParams.toString());
+  for (const key of [...nextParams.keys()]) {
+    if (key.startsWith("filter.")) nextParams.delete(key);
+  }
+  const query = nextParams.toString();
+  const href = query ? `${pathname}?${query}` : pathname;
+
+  return (
+    <Link
+      className={cn(
+        "cursor-pointer text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground",
+        className,
+      )}
+      href={href}
+      onClick={(event) => {
+        if (
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        ) {
+          return;
+        }
+        event.preventDefault();
+        setFilters([]);
+      }}
+      scroll={false}
+    >
+      {label}
+    </Link>
+  );
+}
 
 interface FilterSheetProps {
   children: ReactNode;
@@ -91,8 +140,8 @@ export function CollectionFilterSidebar({ filters, priceRange }: CollectionFilte
   };
   return (
     <div className="flex flex-col gap-5">
-      {activeBadges.length > 0 || priceFilter ? (
-        <div className="flex flex-wrap gap-1.5">
+      {state.filters.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
           {activeBadges.map((badge) => {
             const filter = parseFilterInput(
               findFilterInput(filters, badge.paramKey, badge.value) ?? "",
@@ -113,6 +162,7 @@ export function CollectionFilterSidebar({ filters, priceRange }: CollectionFilte
               onRemove={() => applyPrice(null, null)}
             />
           ) : null}
+          <ClearFiltersLink className="ml-1 text-xs" />
         </div>
       ) : null}
 
